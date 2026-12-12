@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@pixel2svg/core": ["./packages/core/src/index.ts"],
+      "@pixel2svg/platform": ["./packages/platform/src/index.ts"],
+      "@pixel2svg/platform/browser": ["./packages/platform/src/browser/index.ts"],
+      "@pixel2svg/ui": ["./packages/ui/src/index.ts"]
+    }
+  },
+  "include": ["tests/**/*.ts", "vitest.config.ts"]
+}

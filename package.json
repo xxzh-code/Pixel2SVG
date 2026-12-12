@@ -1,0 +1,30 @@
+{
+  "name": "pixel2svg",
+  "version": "2.0.0-alpha.0",
+  "private": true,
+  "description": "Pixel2SVG v2 — pixel-perfect bitmap to SVG for Web and Desktop",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.28.5",
+  "engines": {
+    "node": ">=24.0.0 <25",
+    "pnpm": ">=11.0.0 <12"
+  },
+  "scripts": {
+    "dev:web": "node scripts/pnpm-run.mjs --filter @pixel2svg/web dev",
+    "build:web": "node scripts/pnpm-run.mjs --filter @pixel2svg/web build",
+    "preview:web": "node scripts/pnpm-run.mjs --filter @pixel2svg/web preview",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/platform/tsconfig.json --noEmit && tsc -p packages/ui/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^24.19.5",
+    "eslint": "^9.39.5",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

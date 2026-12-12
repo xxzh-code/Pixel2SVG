@@ -1,7 +1,31 @@
+# Dependencies / build output
+node_modules/
+.pnpm-store/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Local environment / editor / OS
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs / temporary test output
+*.log
+**/tests/.tmp/
+
+# Local internal planning / coordination docs (never committed, never shipped)
+/internal/
+
+# Legacy Python v1.5 (reference only; not part of the v2 runtime)
 __pycache__/
 *.py[cod]
-tests/.tmp/
-.edge-profile/
-venv/
 .venv/
-*.log
+venv/

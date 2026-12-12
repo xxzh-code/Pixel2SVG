@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Phase 0 没有必须执行安装脚本的原生依赖；Vite 8 使用 Rolldown/Lightning CSS，
+# 被 pnpm 自动带入的 esbuild 只是可选 peer，不参与构建。
+# 关闭依赖生命周期脚本可减少供应链风险，并保证 `pnpm install` 在受限环境
+# 和 CI 中可重复。将来引入必须构建的原生依赖（如 Electron 工具链）时，
+# 应改用按包 allowBuilds 并单独评估。
+ignoreScripts: true
