@@ -4,7 +4,7 @@
 
 > **状态：Phase 2（Web MVP）已完成，待真实浏览器人工 smoke。**
 > Web 版已支持打开/拖拽/粘贴、Canvas 预览、四种输出模式、容差、Alpha 阈值、
-> Worker 导出进度和 SVG 保存/下载；裁剪、像素 hover 和最近文件属于 Phase 3。
+> Worker 导出进度和 SVG 保存/下载；裁剪与像素 hover 属于 Phase 3，最近文件仅桌面版。
 > 旧的 Python/Tkinter v1.5 应用已完整归档到 [`legacy/`](legacy/)，仅作为行为参照，不参与构建。
 
 ## 目标
@@ -71,7 +71,7 @@ pnpm preview:web   # 本地预览构建产物
 | Phase 0 | 规划、`rewrite` 分支、pnpm workspace、可编译骨架、最小 CI |
 | Phase 1 | TypeScript 核心、四种输出模式、golden 基线 |
 | Phase 2 | Web MVP：打开、预览、四模式、容差、Alpha、Worker 导出 |
-| Phase 3 | 裁剪、像素 hover、最近文件、真实浏览器 smoke 与边界打磨 |
+| Phase 3 | 裁剪、像素 hover、真实浏览器 smoke 与边界打磨 |
 | Phase 4 | Electron 桌面壳、原生文件与窗口能力 |
 | Phase 5 | 发布：GitHub Pages、Windows 安装包 |
 
