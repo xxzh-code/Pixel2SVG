@@ -11,6 +11,10 @@ export default defineConfig({
     // 发布构建不产出来源映射，避免把源码带进静态产物；开发调试由 dev server 自带的 sourcemap 负责。
     sourcemap: false,
   },
+  // 转换 Worker 使用 ES module 输出，便于和主线程共享 workspace 的 TS 源码。
+  worker: {
+    format: "es",
+  },
   server: {
     port: 5173,
   },

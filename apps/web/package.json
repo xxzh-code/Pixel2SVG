@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@pixel2svg/core": "workspace:*",
+    "@pixel2svg/platform": "workspace:*",
     "@pixel2svg/ui": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

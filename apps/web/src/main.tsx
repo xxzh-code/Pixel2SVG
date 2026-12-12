@@ -1,7 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { App } from "@pixel2svg/ui";
+import "@pixel2svg/ui/styles/app.css";
+
+import { App } from "./app/App";
 
 import "./styles/global.css";
 

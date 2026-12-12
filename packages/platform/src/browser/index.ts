@@ -1,26 +1,94 @@
 import type { PlatformAdapter } from "../types";
-
-function notImplemented(method: string): never {
-  throw new Error(
-    `[pixel2svg/platform] Browser adapter is a Phase 0 stub: ${method}() is not implemented yet.`,
-  );
-}
+import { readClipboardImageFile, writeClipboardText } from "./clipboard";
+import { fileToOpenImageResult, pickImageFile } from "./files";
+import { loadBrowserSettings, saveBrowserSettings } from "./settings";
+import { saveSvgBlob } from "./save";
 
 /**
- * Phase 0 的浏览器平台占位实现。
+ * 浏览器平台适配器。
  *
- * 只用于固定接口形状和让 workspace 可编译；所有 I/O 方法都会抛出未实现错误。
- * 真正的文件选择、下载、剪贴板和 localStorage 实现属于 Phase 2/3。
+ * 图像解码与 SVG 生成都在 Worker 里完成；这里只承担文件、剪贴板、保存和设置
+ * 这些真正与平台相关的能力。业务代码通过这个接口访问平台能力，不直接判断
+ * 运行环境。
  */
 export function createBrowserPlatformAdapter(): PlatformAdapter {
   return {
     kind: "web",
-    openImage: async () => notImplemented("openImage"),
-    saveSvg: async () => notImplemented("saveSvg"),
-    readClipboardImage: async () => notImplemented("readClipboardImage"),
-    writeClipboardText: async () => notImplemented("writeClipboardText"),
-    loadSettings: async () => notImplemented("loadSettings"),
-    saveSettings: async () => notImplemented("saveSettings"),
+    openImage: async () => {
+      const file = await pickImageFile();
+      return file ? fileToOpenImageResult(file) : null;
+    },
+    saveSvg: async (name, content) => {
+      const blob = new Blob([content], { type: "image/svg+xml" });
+      return saveSvgBlob(name, blob);
+    },
+    saveSvgBlob: async (name, content) => saveSvgBlob(name, content),
+    readClipboardImage: async () => {
+      const file = await readClipboardImageFile();
+      return file ? fileToOpenImageResult(file) : null;
+    },
+    writeClipboardText: async (text) => writeClipboardText(text),
+    loadSettings: async () => loadBrowserSettings(),
+    saveSettings: async (values) => {
+      saveBrowserSettings(values);
+    },
     canUseNativeTitlebar: () => false,
   };
 }
+
+export {
+  buildUnsupportedFormatMessage,
+  detectImageFormat,
+  extensionOfFileName,
+  IMAGE_FILE_ACCEPT,
+  ImageDecodeError,
+  isSupportedImageFormat,
+  sniffImageFormat,
+  SUPPORTED_FORMATS_LABEL,
+  SUPPORTED_IMAGE_FORMATS,
+  toSupportedImageFormat,
+  UNSUPPORTED_FORMATS_LABEL,
+  UNSUPPORTED_IMAGE_FORMATS,
+  UnsupportedImageFormatError,
+} from "./format";
+export type {
+  DetectImageFormatInput,
+  ImageFormatId,
+  ImageFormatInfo,
+  UnsupportedImageFormatInfo,
+} from "./format";
+
+export {
+  baseNameWithoutExtension,
+  DEFAULT_SVG_BASE_NAME,
+  ensureSvgExtension,
+  sanitizeFileBaseName,
+  suggestSvgFileName,
+} from "./filename";
+
+export {
+  firstImageFile,
+  imageFileFromClipboardData,
+  imageFileFromDataTransfer,
+  pickImageFile,
+  readFileBytes,
+} from "./files";
+
+export { decodeImageBytes } from "./decode";
+export type { DecodeImageMeta, DecodeImageOptions, DecodedImage } from "./decode";
+export { imageTooLargeMessage, WEB_MAX_MEGAPIXELS, WEB_MAX_PIXELS } from "./limits";
+export { readImageDimensions } from "./dimensions";
+export type { ImageDimensions } from "./dimensions";
+
+export {
+  downloadBlob,
+  pickSvgSaveTarget,
+  saveSvgBlob,
+  saveSvgToTargetOrDownload,
+  supportsFileSystemAccess,
+  writeSvgToTarget,
+} from "./save";
+export type { SaveFilePickerOptions, SvgDownloader, SvgSaveTarget } from "./save";
+
+export { loadBrowserSettings, saveBrowserSettings, SETTINGS_STORAGE_KEY } from "./settings";
+export { readClipboardImageFile, writeClipboardText } from "./clipboard";

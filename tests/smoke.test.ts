@@ -11,11 +11,14 @@ describe("Pixel2SVG v2 scaffold", () => {
     expect(isPixelMode("smooth")).toBe(false);
   });
 
-  it("provides a browser platform adapter stub", async () => {
+  it("provides a browser platform adapter", async () => {
     const adapter = createBrowserPlatformAdapter();
 
     expect(adapter.kind).toBe("web");
     expect(adapter.canUseNativeTitlebar()).toBe(false);
-    await expect(adapter.openImage()).rejects.toThrow(/not implemented/i);
+    expect(typeof adapter.openImage).toBe("function");
+    expect(typeof adapter.saveSvg).toBe("function");
+    // Node 测试环境没有 localStorage；适配器应静默回退为空设置。
+    await expect(adapter.loadSettings()).resolves.toEqual({});
   });
 });
