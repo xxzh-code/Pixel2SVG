@@ -10,6 +10,7 @@ Pixel2SVG · Tkinter 图形界面
 from __future__ import annotations
 
 import ctypes
+import json
 import math
 import os
 import queue
@@ -24,7 +25,7 @@ from typing import Optional
 import pixel2svg_core as core
 
 APP_TITLE = "Pixel2SVG · 像素矢量工坊"
-APP_VERSION = "1.3"
+APP_VERSION = "1.4"
 
 # 色彩系统：暖纸色 + 墨绿 + 珊瑚色
 BG = "#F3F0E8"
@@ -54,6 +55,33 @@ SYSTEM_DPI = 96.0
 
 def px(value: float) -> int:
     return int(round(value * SCALE_FACTOR))
+
+
+def settings_file() -> Path:
+    base = os.environ.get("APPDATA") or str(Path.home())
+    return Path(base) / "Pixel2SVG" / "settings.json"
+
+
+def load_settings() -> dict:
+    try:
+        data = json.loads(settings_file().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def save_settings(data: dict) -> None:
+    try:
+        path = settings_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(path.name + ".tmp")
+        temp.write_text(
+            json.dumps(data, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        os.replace(temp, path)
+    except OSError:
+        pass
 
 
 def setup_dpi() -> None:
@@ -357,6 +385,7 @@ class Pixel2SVGApp:
         except tk.TclError:
             pass
 
+        self._settings = load_settings()
         self.image: Optional[core.BitmapImage] = None
         self.source_path: Optional[Path] = None
         self.output_path: Optional[Path] = None
@@ -388,9 +417,27 @@ class Pixel2SVGApp:
         self._outline_stats_tolerance: Optional[int] = None
         self._outline_stats_value: Optional[tuple[int, int]] = None
         self._outline_stats_ready = False
+        self._thresholded_image: Optional[core.BitmapImage] = None
+        self._threshold_source: Optional[core.BitmapImage] = None
+        self._threshold_value: Optional[int] = None
         self._tolerance_job: Optional[str] = None
         self._active_export_mode = "strict"
         self._active_export_tolerance = 0
+        self._drop_hwnd = None
+        self._old_wndproc = None
+        self._drop_wndproc = None
+        settings_last_dir = self._settings.get("last_dir")
+        self.last_dir = (
+            Path(settings_last_dir)
+            if settings_last_dir and Path(settings_last_dir).is_dir()
+            else Path.home()
+        )
+        recent = self._settings.get("recent_files", [])
+        self.recent_files = [
+            Path(item)
+            for item in recent
+            if isinstance(item, str) and Path(item).is_file()
+        ][:8]
         self.loading = False
         self.exporting = False
         self._pending_close = False
@@ -401,21 +448,56 @@ class Pixel2SVGApp:
         self._progress_dialog: Optional[ExportProgressDialog] = None
         self._export_buttons: list[tk.Button] = []
 
-        self.scale_var = tk.StringVar(value="1")
+        try:
+            initial_scale = max(
+                1, min(100, int(self._settings.get("scale", 1)))
+            )
+        except (TypeError, ValueError):
+            initial_scale = 1
+        try:
+            initial_tolerance = max(
+                0, min(100, int(self._settings.get("tolerance", 0)))
+            )
+        except (TypeError, ValueError):
+            initial_tolerance = 0
+        try:
+            initial_alpha = max(
+                0,
+                min(
+                    254,
+                    int(self._settings.get("alpha_threshold", 0)),
+                ),
+            )
+        except (TypeError, ValueError):
+            initial_alpha = 0
+        initial_mode = self._settings.get("mode", "strict")
+        if initial_mode not in ("strict", "compact", "merged", "outline"):
+            initial_mode = "strict"
+        initial_grid = self._settings.get("grid", True)
+        if not isinstance(initial_grid, bool):
+            initial_grid = True
+
+        self.scale_var = tk.StringVar(value=str(initial_scale))
         self.scale_var.trace_add("write", self._on_scale_changed)
         self.display_size_var = tk.StringVar(value="SVG 尺寸 —")
         self.name_var = tk.StringVar(value="还没有打开图片")
-        self.meta_var = tk.StringVar(value="支持 PNG / JPG / BMP / GIF / WebP / TIFF")
+        self.meta_var = tk.StringVar(
+            value="支持 PNG / JPG / BMP / GIF / WebP / TIFF · 可拖入或粘贴"
+        )
         self.output_path_var = tk.StringVar(value="导出时选择位置")
         self.rect_var = tk.StringVar(value="—")
         self.alpha_var = tk.StringVar(value="—")
         self.size_var = tk.StringVar(value="—")
         self.zoom_var = tk.StringVar(value="—")
-        self.grid_var = tk.BooleanVar(value=True)
+        self.grid_var = tk.BooleanVar(value=initial_grid)
         self.crop_mode_var = tk.BooleanVar(value=False)
-        self.mode_var = tk.StringVar(value="strict")
-        self.tolerance_var = tk.IntVar(value=0)
-        self.tolerance_value_var = tk.StringVar(value="0")
+        self.mode_var = tk.StringVar(value=initial_mode)
+        self.tolerance_var = tk.IntVar(value=initial_tolerance)
+        self.tolerance_value_var = tk.StringVar(
+            value=str(initial_tolerance)
+        )
+        self.alpha_threshold_var = tk.IntVar(value=initial_alpha)
+        self.pixel_info_var = tk.StringVar(value="1 px = 1 方格")
         self.rule_var = tk.StringVar(
             value="1 像素   →   1 个 1×1 矢量正方形"
         )
@@ -427,6 +509,10 @@ class Pixel2SVGApp:
         self._configure_styles()
         self._build_window()
         self._bind_events()
+        self.tolerance_scale.set(initial_tolerance)
+        if initial_mode in ("merged", "outline"):
+            self._on_mode_changed()
+        self.root.after(250, self._setup_drop_target)
         self._set_status("就绪 · 打开一张位图开始翻译", "ready")
         self._refresh_action_states()
         self._draw_empty_preview()
@@ -481,7 +567,7 @@ class Pixel2SVGApp:
         screen_w = self.root.winfo_screenwidth()
         screen_h = self.root.winfo_screenheight()
         width = min(px(1280), max(px(960), screen_w - px(48)))
-        height = min(px(930), max(px(700), screen_h - px(90)))
+        height = min(px(940), max(px(700), screen_h - px(90)))
         x = max(0, (screen_w - width) // 2)
         y = max(0, (screen_h - height) // 2 - px(12))
         self.root.geometry(f"{width}x{height}+{x}+{y}")
@@ -612,8 +698,26 @@ class Pixel2SVGApp:
             cursor="hand2",
         )
         open_button.pack(side="right", padx=(0, px(10)))
+        recent_button = tk.Button(
+            inner,
+            text="最近",
+            command=self._show_recent_menu,
+            bg=INK_2,
+            fg="#B8C8C2",
+            activebackground="#33443E",
+            activeforeground="#FFFFFF",
+            font=(FONT_UI, 9),
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            padx=px(12),
+            pady=px(8),
+            cursor="hand2",
+        )
+        recent_button.pack(side="right", padx=(0, px(10)))
         self._header_export_button = export_button
         self._header_open_button = open_button
+        self._recent_button = recent_button
         self._export_buttons.append(export_button)
 
     def _build_sidebar(self, parent: tk.Frame) -> None:
@@ -905,7 +1009,46 @@ class Pixel2SVGApp:
             anchor="w",
             font=(FONT_MONO, 8),
         )
-        self.display_size_label.pack(fill="x", pady=(px(5), px(9)))
+        self.display_size_label.pack(fill="x", pady=(px(5), px(6)))
+
+        alpha_row = tk.Frame(box, bg=PANEL)
+        alpha_row.pack(fill="x", pady=(0, px(8)))
+        tk.Label(
+            alpha_row,
+            text="Alpha 阈值",
+            bg=PANEL,
+            fg=INK,
+            font=(FONT_UI, 9),
+        ).pack(side="left")
+        alpha_spin = tk.Spinbox(
+            alpha_row,
+            from_=0,
+            to=254,
+            textvariable=self.alpha_threshold_var,
+            width=4,
+            font=(FONT_MONO, 9),
+            bg=PANEL_SOFT,
+            fg=INK,
+            buttonbackground="#E9E4D8",
+            relief="flat",
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=BORDER,
+            highlightcolor=ACCENT,
+            justify="center",
+            command=self._on_alpha_threshold_changed,
+        )
+        alpha_spin.pack(side="right")
+        alpha_spin.bind("<FocusOut>", self._normalize_alpha_threshold)
+        alpha_spin.bind("<Return>", self._normalize_alpha_threshold)
+        self.alpha_spin = alpha_spin
+        tk.Label(
+            alpha_row,
+            text="≤ 视为透明",
+            bg=PANEL,
+            fg=MUTED_LIGHT,
+            font=(FONT_UI, 8),
+        ).pack(side="right", padx=(0, px(6)))
 
         stats = tk.Frame(
             box,
@@ -1140,6 +1283,8 @@ class Pixel2SVGApp:
         self.canvas.bind("<B3-Motion>", self._on_force_pan_move)
         self.canvas.bind("<ButtonRelease-3>", self._on_force_pan_end)
         self.canvas.bind("<Double-Button-1>", self._on_double_click)
+        self.canvas.bind("<Motion>", self._on_canvas_motion)
+        self.canvas.bind("<Leave>", self._on_canvas_leave)
 
         hint = tk.Frame(card, bg=PANEL)
         hint.pack(fill="x", padx=px(16), pady=(px(2), px(9)))
@@ -1152,7 +1297,7 @@ class Pixel2SVGApp:
         ).pack(side="left")
         tk.Label(
             hint,
-            text="1 px = 1 方格",
+            textvariable=self.pixel_info_var,
             bg=PANEL,
             fg=MUTED_LIGHT,
             font=(FONT_MONO, 8),
@@ -1216,6 +1361,8 @@ class Pixel2SVGApp:
         self.root.bind("<Control-s>", lambda _event: self.export_svg())
         self.root.bind("<Control-0>", lambda _event: self.fit_to_window())
         self.root.bind("<Control-1>", lambda _event: self.actual_size())
+        self.root.bind("<Control-v>", self._on_paste)
+        self.root.bind("<Control-V>", self._on_paste)
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind_all("<MouseWheel>", self._on_global_wheel, add="+")
         self.root.bind_all("<Button-4>", self._on_global_wheel_linux, add="+")
@@ -1236,6 +1383,311 @@ class Pixel2SVGApp:
             return
         if widget is not None and is_descendant(widget, self.sidebar.inner):
             self.sidebar.scroll_wheel(event)
+
+    def _setup_drop_target(self) -> None:
+        if sys.platform != "win32":
+            return
+        try:
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            shell32 = ctypes.windll.shell32
+            hwnd = int(self.root.wm_frame(), 16)
+            if self._drop_hwnd == hwnd:
+                return
+            if self._drop_hwnd is not None:
+                self._teardown_drop_target()
+            shell32.DragAcceptFiles.argtypes = [
+                wintypes.HWND,
+                wintypes.BOOL,
+            ]
+            shell32.DragAcceptFiles(hwnd, True)
+            shell32.DragQueryFileW.argtypes = [
+                wintypes.HANDLE,
+                wintypes.UINT,
+                wintypes.LPWSTR,
+                wintypes.UINT,
+            ]
+            shell32.DragQueryFileW.restype = wintypes.UINT
+            shell32.DragFinish.argtypes = [wintypes.HANDLE]
+            user32.CallWindowProcW.argtypes = [
+                ctypes.c_void_p,
+                wintypes.HWND,
+                wintypes.UINT,
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+            ]
+            user32.CallWindowProcW.restype = ctypes.c_ssize_t
+            wndproc_type = ctypes.WINFUNCTYPE(
+                ctypes.c_ssize_t,
+                wintypes.HWND,
+                wintypes.UINT,
+                ctypes.c_size_t,
+                ctypes.c_size_t,
+            )
+            self._drop_wndproc = wndproc_type(self._on_wm_dropfiles)
+            setter = getattr(user32, "SetWindowLongPtrW", None)
+            if setter is None:
+                setter = user32.SetWindowLongW
+            setter.argtypes = [
+                wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_void_p,
+            ]
+            setter.restype = ctypes.c_void_p
+            old = setter(
+                hwnd,
+                -4,
+                ctypes.cast(self._drop_wndproc, ctypes.c_void_p),
+            )
+            if old:
+                self._drop_hwnd = hwnd
+                self._old_wndproc = old
+        except Exception:
+            self._drop_hwnd = None
+            self._old_wndproc = None
+            self._drop_wndproc = None
+
+    def _on_wm_dropfiles(self, hwnd, message, wparam, lparam):
+        if message != 0x0233:  # WM_DROPFILES
+            if self._old_wndproc:
+                return ctypes.windll.user32.CallWindowProcW(
+                    self._old_wndproc, hwnd, message, wparam, lparam
+                )
+            return 0
+        try:
+            from ctypes import wintypes
+
+            shell32 = ctypes.windll.shell32
+            drop = wintypes.HANDLE(wparam)
+            count = shell32.DragQueryFileW(drop, 0xFFFFFFFF, None, 0)
+            if count:
+                buffer = ctypes.create_unicode_buffer(32768)
+                shell32.DragQueryFileW(drop, 0, buffer, len(buffer))
+                path = buffer.value
+                if path:
+                    self.root.after(
+                        0, lambda p=path: self._begin_load(Path(p))
+                    )
+        except Exception:
+            pass
+        finally:
+            try:
+                ctypes.windll.shell32.DragFinish(
+                    ctypes.c_void_p(wparam)
+                )
+            except Exception:
+                pass
+        return 0
+
+    def _teardown_drop_target(self) -> None:
+        if self._drop_hwnd is None:
+            return
+        try:
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            shell32 = ctypes.windll.shell32
+            shell32.DragAcceptFiles(self._drop_hwnd, False)
+            if self._old_wndproc:
+                setter = getattr(user32, "SetWindowLongPtrW", None)
+                if setter is None:
+                    setter = user32.SetWindowLongW
+                setter(
+                    self._drop_hwnd,
+                    -4,
+                    ctypes.c_void_p(self._old_wndproc),
+                )
+        except Exception:
+            pass
+        self._drop_hwnd = None
+        self._old_wndproc = None
+
+    def _on_paste(self, _event=None):
+        focus = self.root.focus_get()
+        if isinstance(focus, (tk.Entry, tk.Spinbox, tk.Text, ttk.Entry)):
+            return None
+        if self.loading or self.exporting:
+            return "break"
+        self._paste_from_clipboard()
+        return "break"
+
+    def _paste_from_clipboard(self) -> None:
+        if core.HAS_PILLOW:
+            try:
+                from PIL import ImageGrab
+
+                data = ImageGrab.grabclipboard()
+            except Exception:
+                data = None
+            if isinstance(data, list):
+                for item in data:
+                    path = Path(str(item))
+                    if path.is_file():
+                        self._begin_load(path)
+                        return
+            if data is not None and hasattr(data, "convert"):
+                try:
+                    image = data.convert("RGBA")
+                    self._accept_clipboard_bitmap(
+                        image.width,
+                        image.height,
+                        image.tobytes(),
+                    )
+                    return
+                except Exception:
+                    pass
+        result = self._read_windows_clipboard()
+        if isinstance(result, Path):
+            self._begin_load(result)
+            return
+        if isinstance(result, tuple):
+            width, height, rgba = result
+            self._accept_clipboard_bitmap(width, height, rgba)
+            return
+        try:
+            text = self.root.clipboard_get().strip().strip('"')
+            path = Path(text)
+            if path.is_file():
+                self._begin_load(path)
+                return
+        except (tk.TclError, OSError):
+            pass
+        self._set_status("剪贴板中没有可用的图片", "ready")
+
+    def _accept_clipboard_bitmap(
+        self, width: int, height: int, rgba: bytes
+    ) -> None:
+        try:
+            image = core.bitmap_from_rgba(
+                width,
+                height,
+                rgba,
+                source="剪贴板.png",
+                image_format="CLIPBOARD",
+                backend="Clipboard",
+            )
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror(
+                "无法粘贴", f"剪贴板图像读取失败：\n\n{exc}", parent=self.root
+            )
+            return
+        self._finish_load(image)
+
+    def _read_windows_clipboard(self):
+        if sys.platform != "win32":
+            return None
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        shell32 = ctypes.windll.shell32
+        kernel32 = ctypes.windll.kernel32
+        user32.OpenClipboard.argtypes = [wintypes.HWND]
+        user32.CloseClipboard.argtypes = []
+        user32.IsClipboardFormatAvailable.argtypes = [wintypes.UINT]
+        user32.IsClipboardFormatAvailable.restype = wintypes.BOOL
+        user32.GetClipboardData.argtypes = [wintypes.UINT]
+        user32.GetClipboardData.restype = wintypes.HANDLE
+        if not user32.OpenClipboard(None):
+            return None
+        try:
+            if user32.IsClipboardFormatAvailable(15):  # CF_HDROP
+                handle = user32.GetClipboardData(15)
+                if handle:
+                    shell32.DragQueryFileW.argtypes = [
+                        wintypes.HANDLE,
+                        wintypes.UINT,
+                        wintypes.LPWSTR,
+                        wintypes.UINT,
+                    ]
+                    shell32.DragQueryFileW.restype = wintypes.UINT
+                    count = shell32.DragQueryFileW(
+                        handle, 0xFFFFFFFF, None, 0
+                    )
+                    if count:
+                        buffer = ctypes.create_unicode_buffer(32768)
+                        shell32.DragQueryFileW(
+                            handle, 0, buffer, len(buffer)
+                        )
+                        path = Path(buffer.value)
+                        if path.is_file():
+                            return path
+            if user32.IsClipboardFormatAvailable(8):  # CF_DIB
+                handle = user32.GetClipboardData(8)
+                if not handle:
+                    return None
+                kernel32.GlobalLock.argtypes = [wintypes.HANDLE]
+                kernel32.GlobalLock.restype = ctypes.c_void_p
+                kernel32.GlobalSize.argtypes = [wintypes.HANDLE]
+                kernel32.GlobalSize.restype = ctypes.c_size_t
+                kernel32.GlobalUnlock.argtypes = [wintypes.HANDLE]
+                pointer = kernel32.GlobalLock(handle)
+                if not pointer:
+                    return None
+                try:
+                    size = kernel32.GlobalSize(handle)
+                    data = ctypes.string_at(pointer, size)
+                finally:
+                    kernel32.GlobalUnlock(handle)
+                return self._dib_to_rgba(data)
+        finally:
+            user32.CloseClipboard()
+        return None
+
+    @staticmethod
+    def _dib_to_rgba(data: bytes):
+        if len(data) < 40:
+            return None
+        header_size = int.from_bytes(data[0:4], "little")
+        width = int.from_bytes(data[4:8], "little", signed=True)
+        height_raw = int.from_bytes(data[8:12], "little", signed=True)
+        planes = int.from_bytes(data[12:14], "little")
+        bits = int.from_bytes(data[14:16], "little")
+        compression = int.from_bytes(data[16:20], "little")
+        colors_used = int.from_bytes(data[32:36], "little")
+        if (
+            header_size < 40
+            or width <= 0
+            or height_raw == 0
+            or planes != 1
+            or bits not in (24, 32)
+            or compression not in (0, 3)
+        ):
+            return None
+        height = abs(height_raw)
+        stride = ((width * bits + 31) // 32) * 4
+        offset = header_size
+        if compression == 3 and header_size == 40:
+            offset += 12
+        if colors_used:
+            offset += colors_used * 4
+        if offset + stride * height > len(data):
+            return None
+        rgba = bytearray(width * height * 4)
+        all_alpha_zero = True
+        for y in range(height):
+            source_y = height - 1 - y if height_raw > 0 else y
+            source_row = offset + source_y * stride
+            target_row = y * width * 4
+            for x in range(width):
+                source = source_row + x * (bits // 8)
+                target = target_row + x * 4
+                if bits == 24:
+                    blue, green, red = data[source:source + 3]
+                    alpha = 255
+                else:
+                    blue, green, red, alpha = data[
+                        source:source + 4
+                    ]
+                    if alpha:
+                        all_alpha_zero = False
+                rgba[target:target + 4] = bytes(
+                    (red, green, blue, alpha)
+                )
+        if bits == 32 and all_alpha_zero:
+            for offset_x in range(3, len(rgba), 4):
+                rgba[offset_x] = 255
+        return width, height, bytes(rgba)
 
     def _on_escape(self, _event=None) -> None:
         if self._progress_dialog is not None:
@@ -1276,7 +1728,7 @@ class Pixel2SVGApp:
         initial_dir = (
             str(self.source_path.parent)
             if self.source_path is not None
-            else str(Path.home())
+            else str(self.last_dir)
         )
         path = filedialog.askopenfilename(
             parent=self.root,
@@ -1342,8 +1794,14 @@ class Pixel2SVGApp:
     def _finish_load(self, image: core.BitmapImage) -> None:
         self.loading = False
         self.image = image
-        self.source_path = image.source
-        self.output_path = image.source.with_suffix(".svg")
+        source_exists = image.source.exists()
+        self.source_path = image.source if source_exists else None
+        self.output_path = (
+            image.source.with_suffix(".svg") if source_exists else None
+        )
+        if source_exists:
+            self.last_dir = image.source.parent
+            self._add_recent(image.source)
         self.last_output = None
         self.fit_mode = True
         self.crop_mode_var.set(False)
@@ -1356,6 +1814,7 @@ class Pixel2SVGApp:
         self._color_count_ready = False
         self._invalidate_merge_count()
         self._invalidate_outline_stats()
+        self._invalidate_threshold_cache()
         self.canvas.configure(cursor="")
         self._refresh_action_states()
         try:
@@ -1379,15 +1838,97 @@ class Pixel2SVGApp:
         self._draw_source_thumb()
         self._redraw_preview()
         self.sidebar.reset_scroll()
-        if image.opaque_count == 0:
+        effective = self._effective_image()
+        effective_count = (
+            effective.opaque_count if effective is not None else 0
+        )
+        if effective_count == 0:
             self._set_status("已载入 · 图像完全透明，将输出空白 SVG", "done")
         else:
             self._set_status(
                 f"已载入 {image.width} × {image.height} · "
-                f"{image.opaque_count:,} 个待翻译像素",
+                f"{effective_count:,} 个待翻译像素",
                 "done",
             )
         self._refresh_action_states()
+        self._save_settings()
+
+    def _add_recent(self, path: Path) -> None:
+        try:
+            resolved = path.resolve()
+        except OSError:
+            return
+        self.recent_files = [
+            item
+            for item in self.recent_files
+            if item != resolved
+        ]
+        self.recent_files.insert(0, resolved)
+        self.recent_files = self.recent_files[:8]
+
+    def _show_recent_menu(self) -> None:
+        menu = tk.Menu(
+            self.root,
+            tearoff=0,
+            font=(FONT_UI, 9),
+        )
+        if self.recent_files:
+            for path in self.recent_files:
+                menu.add_command(
+                    label=shorten_middle(path.name, 30),
+                    command=lambda p=path: self._open_recent(p),
+                )
+            menu.add_separator()
+            menu.add_command(
+                label="清除最近记录", command=self._clear_recent
+            )
+        else:
+            menu.add_command(label="暂无最近文件", state="disabled")
+        try:
+            x = self._recent_button.winfo_rootx()
+            y = (
+                self._recent_button.winfo_rooty()
+                + self._recent_button.winfo_height()
+            )
+            menu.tk_popup(x, y)
+        finally:
+            try:
+                menu.grab_release()
+            except tk.TclError:
+                pass
+
+    def _open_recent(self, path: Path) -> None:
+        if path.is_file():
+            self._begin_load(path)
+            return
+        self.recent_files = [
+            item for item in self.recent_files if item != path
+        ]
+        self._save_settings()
+        messagebox.showerror(
+            "文件不存在",
+            f"最近文件已被移动或删除：\n{path}",
+            parent=self.root,
+        )
+
+    def _clear_recent(self) -> None:
+        self.recent_files = []
+        self._save_settings()
+        self._set_status("已清除最近文件记录", "ready")
+
+    def _save_settings(self) -> None:
+        save_settings(
+            {
+                "version": 1,
+                "mode": self.mode_var.get(),
+                "tolerance": self._get_tolerance(),
+                "scale": self._get_scale(),
+                "grid": bool(self.grid_var.get()),
+                "alpha_threshold": self._get_alpha_threshold(),
+                "last_dir": str(self.last_dir),
+                "recent_files": [str(path) for path in self.recent_files],
+            }
+        )
 
     def _finish_load_error(self, error: Exception) -> None:
         self.loading = False
@@ -1420,8 +1961,73 @@ class Pixel2SVGApp:
         self.scale_var.set(str(value))
         self._on_scale_changed()
 
+    def _get_alpha_threshold(self) -> int:
+        try:
+            value = int(self.alpha_threshold_var.get())
+        except (TypeError, ValueError):
+            return 0
+        return max(0, min(254, value))
+
+    def _invalidate_threshold_cache(self) -> None:
+        self._thresholded_image = None
+        self._threshold_source = None
+        self._threshold_value = None
+
     def _effective_image(self) -> Optional[core.BitmapImage]:
-        return self.cropped_image or self.image
+        base = self.cropped_image or self.image
+        if base is None:
+            return None
+        threshold = self._get_alpha_threshold()
+        if threshold <= 0:
+            return base
+        if (
+            self._thresholded_image is not None
+            and self._threshold_source is base
+            and self._threshold_value == threshold
+        ):
+            return self._thresholded_image
+        self._thresholded_image = core.apply_alpha_threshold(
+            base, threshold
+        )
+        self._threshold_source = base
+        self._threshold_value = threshold
+        return self._thresholded_image
+
+    def _invalidate_dependent_stats(self) -> None:
+        self._color_count_cache = None
+        self._color_count_ready = False
+        self._invalidate_merge_count()
+        self._invalidate_outline_stats()
+
+    def _on_alpha_threshold_changed(self, value=None) -> None:
+        try:
+            threshold = int(
+                float(
+                    value
+                    if value is not None
+                    else self.alpha_threshold_var.get()
+                )
+            )
+        except (TypeError, ValueError):
+            threshold = 0
+        threshold = max(0, min(254, threshold))
+        self.alpha_threshold_var.set(threshold)
+        self._invalidate_threshold_cache()
+        self._invalidate_dependent_stats()
+        if self.image is not None:
+            self._update_stats()
+            self._on_scale_changed()
+            if threshold:
+                self._set_status(
+                    f"Alpha ≤ {threshold} 的像素按透明处理", "ready"
+                )
+            else:
+                self._set_status("Alpha 阈值已关闭", "ready")
+        if self.image is None:
+            self._update_stats()
+
+    def _normalize_alpha_threshold(self, _event=None) -> None:
+        self._on_alpha_threshold_changed(self.alpha_threshold_var.get())
 
     def _on_scale_changed(self, *_args) -> None:
         image = self._effective_image()
@@ -1891,7 +2497,7 @@ class Pixel2SVGApp:
         canvas.create_text(
             cx,
             cy + px(14),
-            text="点击选择一张图片",
+            text="点击选择 · 拖入图片 · Ctrl+V 粘贴",
             fill="#E7EEE9",
             font=(FONT_UI, 9, "bold"),
         )
@@ -2243,6 +2849,7 @@ class Pixel2SVGApp:
                 self._color_count_ready = False
                 self._invalidate_merge_count()
                 self._invalidate_outline_stats()
+                self._invalidate_threshold_cache()
                 self._update_stats()
                 self._on_scale_changed()
                 self._refresh_crop_controls()
@@ -2265,6 +2872,7 @@ class Pixel2SVGApp:
         self._color_count_ready = False
         self._invalidate_merge_count()
         self._invalidate_outline_stats()
+        self._invalidate_threshold_cache()
         self._refresh_crop_controls()
         self._update_stats()
         self._on_scale_changed()
@@ -2363,6 +2971,7 @@ class Pixel2SVGApp:
         self._color_count_ready = False
         self._invalidate_merge_count()
         self._invalidate_outline_stats()
+        self._invalidate_threshold_cache()
         self._refresh_crop_controls()
         self._update_stats()
         self._on_scale_changed()
@@ -2450,6 +3059,39 @@ class Pixel2SVGApp:
         if self.crop_mode_var.get():
             return
         self.fit_to_window()
+
+    def _on_canvas_motion(self, event) -> None:
+        if self.image is None or self.zoom <= 0:
+            self.pixel_info_var.set("1 px = 1 方格")
+            return
+        image_x = int((event.x - self.offset_x) / self.zoom)
+        image_y = int((event.y - self.offset_y) / self.zoom)
+        if not (
+            0 <= image_x < self.image.width
+            and 0 <= image_y < self.image.height
+        ):
+            self.pixel_info_var.set("1 px = 1 方格")
+            return
+        offset = (image_y * self.image.width + image_x) * 4
+        red = self.image.rgba[offset]
+        green = self.image.rgba[offset + 1]
+        blue = self.image.rgba[offset + 2]
+        alpha = self.image.rgba[offset + 3]
+        percent = alpha / 255 * 100
+        ignored = (
+            " · 忽略"
+            if alpha <= self._get_alpha_threshold()
+            and self._get_alpha_threshold() > 0
+            else ""
+        )
+        self.pixel_info_var.set(
+            f"x={image_x} y={image_y} · "
+            f"#{red:02X}{green:02X}{blue:02X} · "
+            f"α {percent:.0f}%{ignored}"
+        )
+
+    def _on_canvas_leave(self, _event) -> None:
+        self.pixel_info_var.set("1 px = 1 方格")
 
     def _on_pan_start(self, event) -> None:
         if self.image is None or self.loading or self.exporting:
@@ -2572,8 +3214,11 @@ class Pixel2SVGApp:
         elif mode == "outline":
             outline_stats = self._get_outline_stats(image)
 
-        source = self.source_path or Path("pixel2svg")
-        initial = self.output_path or source.with_suffix(".svg")
+        if self.output_path is not None:
+            initial = self.output_path
+        else:
+            stem = image.source.stem or "pixel2svg"
+            initial = self.last_dir / f"{stem}.svg"
         path = filedialog.asksaveasfilename(
             parent=self.root,
             title="导出逐像素 SVG",
@@ -2798,8 +3443,10 @@ class Pixel2SVGApp:
         self._close_progress_dialog()
         self.last_output = result.path
         self.output_path = result.path
+        self.last_dir = result.path.parent
         self._update_output_path_label()
         self._refresh_action_states()
+        self._save_settings()
         if result.mode == "compact":
             mode_text = f"紧凑 path · {result.color_paths:,} 条"
         elif result.mode == "merged":
@@ -2829,6 +3476,7 @@ class Pixel2SVGApp:
         )
         self._schedule_thumb()
         if self._pending_close:
+            self._teardown_drop_target()
             self.root.after(120, self.root.destroy)
 
     def _finish_export_cancelled(self) -> None:
@@ -2837,6 +3485,7 @@ class Pixel2SVGApp:
         self._refresh_action_states()
         self._set_status("已取消导出，未写入目标文件", "ready")
         if self._pending_close:
+            self._teardown_drop_target()
             self.root.destroy()
 
     def _finish_export_error(self, error: Exception) -> None:
@@ -2845,6 +3494,7 @@ class Pixel2SVGApp:
         self._refresh_action_states()
         self._set_status("导出失败", "error")
         if self._pending_close:
+            self._teardown_drop_target()
             self.root.destroy()
             return
         messagebox.showerror(
@@ -2885,7 +3535,7 @@ class Pixel2SVGApp:
         dialog.configure(bg=BG)
         dialog.resizable(False, False)
         dialog.transient(self.root)
-        width, height = px(540), px(408)
+        width, height = px(540), px(416)
         x = self.root.winfo_rootx() + (
             self.root.winfo_width() - width
         ) // 2
@@ -2921,9 +3571,9 @@ class Pixel2SVGApp:
         tk.Label(
             body,
             text=(
-                "市面上的矢量转换工具通常会拟合曲线、合并色块、简化细节。"
-                "Pixel2SVG 不这样做：它逐个读取像素，把每个不透明像素"
-                "翻译成一个 1×1 的矢量正方形。"
+                "Pixel2SVG 默认逐个读取像素，把每个不透明像素翻译成一个"
+                " 1×1 的矢量正方形；也提供紧凑 path、合并块和任意轮廓"
+                "三种可选结构。它不做轮廓拟合，边缘保持像素的硬朗。"
             ),
             bg=BG,
             fg=INK,
@@ -2965,9 +3615,9 @@ class Pixel2SVGApp:
         shortcuts = tk.Frame(body, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
         shortcuts.pack(fill="x", pady=(px(12), 0))
         shortcut_text = (
-            "Ctrl+O  打开图片      Ctrl+S  导出 SVG\n"
-            "Ctrl+0  适合窗口      Ctrl+1  1:1 显示\n"
-            "滚轮缩放  拖动平移  双击预览  适合窗口"
+            "Ctrl+O  打开图片      Ctrl+V  粘贴\n"
+            "Ctrl+S  导出 SVG      Ctrl+0  适合窗口\n"
+            "Ctrl+1  1:1 显示      滚轮缩放  拖动平移"
         )
         tk.Label(
             shortcuts,
@@ -3033,9 +3683,12 @@ class Pixel2SVGApp:
             if not close:
                 return
             self._pending_close = True
+            self._save_settings()
             self._set_status("正在取消导出…", "busy")
             self._cancel_export()
             return
+        self._save_settings()
+        self._teardown_drop_target()
         self.root.destroy()
 
     def run(self) -> None:

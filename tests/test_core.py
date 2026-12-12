@@ -448,6 +448,51 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(core.measure_outline_regions(image, 1)[0], 6)
         self.assertEqual(core.measure_outline_regions(image, 4)[0], 1)
 
+    def test_alpha_threshold_hides_low_alpha_pixels(self):
+        image_path = self.path("alpha_threshold.png")
+        alphas = [0, 40, 128, 255]
+        make_png(
+            image_path,
+            4,
+            1,
+            lambda x, _y: (10, 20, 30, alphas[x]),
+        )
+        image = core.load_bitmap(
+            image_path, backend="wic" if core.IS_WINDOWS else "auto"
+        )
+        filtered = core.apply_alpha_threshold(image, 50)
+        result_alphas = [
+            filtered.rgba[index] for index in range(3, 16, 4)
+        ]
+        self.assertEqual(result_alphas, [0, 0, 128, 255])
+        self.assertEqual(filtered.opaque_count, 2)
+        self.assertEqual(filtered.translucent_count, 1)
+        output = self.path("alpha_threshold.svg")
+        result = core.export_svg(filtered, output)
+        self.assertEqual(result.rect_count, 2)
+
+    def test_bitmap_from_rgba(self):
+        rgba = bytes(
+            (
+                1,
+                2,
+                3,
+                255,
+                4,
+                5,
+                6,
+                128,
+                7,
+                8,
+                9,
+                0,
+            )
+        )
+        image = core.bitmap_from_rgba(3, 1, rgba)
+        self.assertEqual((image.width, image.height), (3, 1))
+        self.assertEqual(image.opaque_count, 2)
+        self.assertEqual(image.translucent_count, 1)
+
     def test_alpha_text_round_trips_to_8bit(self):
         for alpha in range(1, 255):
             text = core._opacity_text(alpha)

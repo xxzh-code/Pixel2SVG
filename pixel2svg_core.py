@@ -13,6 +13,7 @@ Pixel2SVG · 核心模块
     * outline：连通近似色区域，追踪任意正交轮廓并支持孔洞
     * 支持从整图中裁出矩形区域后再导出
     * 完全透明的像素          ->  不生成图形（画布保持透明）
+    * 可把 alpha 阈值以下的像素视为透明（apply_alpha_threshold）
     * 像素颜色按 sRGB 原样保存，透明度写入 fill-opacity
     * 坐标使用整数像素网格，shape-rendering="crispEdges"
 
@@ -752,6 +753,74 @@ def load_bitmap(path: str | Path, backend: str = "auto") -> BitmapImage:
     raise ImageLoadError(
         f"无法读取这张图片。\n\n{detail}\n\n"
         "可以尝试将其另存为 PNG 后再打开。"
+    )
+
+
+def bitmap_from_rgba(
+    width: int,
+    height: int,
+    rgba: bytes | bytearray,
+    source: str | Path = "clipboard.png",
+    image_format: str = "CLIPBOARD",
+    backend: str = "Clipboard",
+) -> BitmapImage:
+    """从内存中的 RGBA 数据构造 BitmapImage（用于剪贴板粘贴）。"""
+    width = int(width)
+    height = int(height)
+    if width <= 0 or height <= 0:
+        raise ImageLoadError("图像尺寸无效。")
+    if width * height > MAX_PIXELS:
+        raise ImageLoadError(
+            f"图像过大（{width} × {height}），超出可处理范围。"
+        )
+    if len(rgba) != width * height * 4:
+        raise ImageLoadError("RGBA 数据长度与图像尺寸不匹配。")
+    data = bytes(rgba)
+    opaque, translucent = _count_alpha(data)
+    return BitmapImage(
+        width=width,
+        height=height,
+        rgba=data,
+        source=Path(source),
+        format=image_format.upper(),
+        frames=1,
+        opaque_count=opaque,
+        translucent_count=translucent,
+        backend=backend,
+    )
+
+
+def apply_alpha_threshold(image: BitmapImage, threshold: int) -> BitmapImage:
+    """把 alpha <= threshold 的像素视为完全透明。
+
+    threshold=0 时返回原对象（alpha=0 本来就不输出）。只复制一份 RGBA，
+    并重新统计透明像素；坐标、来源和选区信息保持不变。
+    """
+    threshold = max(0, min(255, int(threshold)))
+    if threshold <= 0:
+        return image
+    data = bytearray(image.rgba)
+    opaque = 0
+    translucent = 0
+    for offset in range(3, len(data), 4):
+        alpha = data[offset]
+        if alpha <= threshold:
+            data[offset] = 0
+        else:
+            opaque += 1
+            if alpha < 255:
+                translucent += 1
+    return BitmapImage(
+        width=image.width,
+        height=image.height,
+        rgba=bytes(data),
+        source=image.source,
+        format=image.format,
+        frames=image.frames,
+        opaque_count=opaque,
+        translucent_count=translucent,
+        backend=image.backend,
+        region=image.region,
     )
 
 
