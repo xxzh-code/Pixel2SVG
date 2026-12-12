@@ -1,3 +1,11 @@
+/** 位图中的一个矩形区域，坐标为原图的像素坐标（左上角 + 尺寸）。 */
+export interface BitmapRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /**
  * 解码后的位图模型。
  *
@@ -11,6 +19,7 @@ export interface BitmapImage {
   width: number;
   height: number;
   rgba: Uint8Array;
+  /** 用于 SVG `<title>` 的显示名，通常是原始文件名。 */
   sourceName: string;
   /** 原始格式，例如 "PNG" / "JPEG"。 */
   format: string;
@@ -18,6 +27,11 @@ export interface BitmapImage {
   frames: number;
   opaqueCount: number;
   translucentCount: number;
+  /**
+   * 如果这张图是从原图裁出来的，记录它在原图中的位置。
+   * 导出 SVG 时用于在 `<desc>` 中标注选区。
+   */
+  region?: BitmapRegion;
 }
 
 /** 四种 SVG 输出模式。 */
@@ -47,10 +61,30 @@ export interface ExportOptions {
   tolerance: number;
   alphaThreshold: number;
   scale: number;
-  crop?: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
+  crop?: BitmapRegion;
+}
+
+/**
+ * `exportSvg` 的返回值。
+ *
+ * 对应旧版 `ExportResult` 的核心字段：旧版把 SVG 写入文件，TS 版本直接返回字符串，
+ * 去掉 `path` / `elapsed` / `file_size`，保留模式、矩形数、颜色路径数与尺寸信息。
+ */
+export interface SvgExportResult {
+  svg: string;
+  mode: PixelMode;
+  /** strict 为 1×1 矩形数；compact 为写入的像素子路径数。 */
+  rectCount: number;
+  /** compact 的颜色 path 数；strict 为 0。 */
+  colorPaths: number;
+  /** 处理后的位图宽度（已裁剪、未乘以 scale）。 */
+  width: number;
+  /** 处理后的位图高度（已裁剪、未乘以 scale）。 */
+  height: number;
+  /** SVG 根节点显示宽度（width × scale）。 */
+  displayWidth: number;
+  /** SVG 根节点显示高度（height × scale）。 */
+  displayHeight: number;
+  /** 如果输出来自裁剪区域，记录它在原图中的位置。 */
+  region?: BitmapRegion;
 }

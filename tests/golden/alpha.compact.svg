@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2" viewBox="0 0 3 2" version="1.1" data-pixel-mode="compact" shape-rendering="crispEdges">
+  <title>alpha.png · 像素矢量</title>
+  <desc>Pixel2SVG 紧凑逐像素转换：5 个不透明或半透明像素，每种 RGBA 颜色生成一条 path，路径由多个 1×1 正方形子路径组成；透明像素保持透明。</desc>
+  <g id="pixels">
+    <path fill="#00ff00" fill-opacity="0.501961" d="M1 0h1v1h-1z"/>
+    <path fill="#ff0000" d="M0 0h1v1h-1z"/>
+    <path fill="#ffffff" d="M0 1h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1z"/>
+  </g>
+</svg>

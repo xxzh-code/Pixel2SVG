@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="4" height="1" viewBox="0 0 4 1" version="1.1" data-pixel-mode="compact" shape-rendering="crispEdges">
+  <title>alpha_threshold.png · 像素矢量</title>
+  <desc>Pixel2SVG 紧凑逐像素转换：2 个不透明或半透明像素，每种 RGBA 颜色生成一条 path，路径由多个 1×1 正方形子路径组成；透明像素保持透明。</desc>
+  <g id="pixels">
+    <path fill="#0a141e" fill-opacity="0.501961" d="M2 0h1v1h-1z"/>
+    <path fill="#0a141e" d="M3 0h1v1h-1z"/>
+  </g>
+</svg>

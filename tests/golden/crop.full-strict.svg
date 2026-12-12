@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="5" height="4" viewBox="0 0 5 4" version="1.1" data-pixel-mode="strict" shape-rendering="crispEdges">
+  <title>crop.png · 像素矢量</title>
+  <desc>Pixel2SVG 严格逐像素转换：20 个不透明或半透明像素，每个对应一个 1×1 矢量正方形；透明像素保持透明。</desc>
+  <g id="pixels">
+    <rect x="0" y="0" width="1" height="1" fill="#000000"/><rect x="1" y="0" width="1" height="1" fill="#1e000a" fill-opacity="0.960784"/><rect x="2" y="0" width="1" height="1" fill="#3c0014" fill-opacity="0.921569"/><rect x="3" y="0" width="1" height="1" fill="#5a001e" fill-opacity="0.882353"/><rect x="4" y="0" width="1" height="1" fill="#780028" fill-opacity="0.843137"/>
+    <rect x="0" y="1" width="1" height="1" fill="#00280a"/><rect x="1" y="1" width="1" height="1" fill="#1e2814" fill-opacity="0.960784"/><rect x="2" y="1" width="1" height="1" fill="#3c281e" fill-opacity="0.921569"/><rect x="3" y="1" width="1" height="1" fill="#5a2828" fill-opacity="0.882353"/><rect x="4" y="1" width="1" height="1" fill="#782832" fill-opacity="0.843137"/>
+    <rect x="0" y="2" width="1" height="1" fill="#005014"/><rect x="1" y="2" width="1" height="1" fill="#1e501e" fill-opacity="0.960784"/><rect x="2" y="2" width="1" height="1" fill="#3c5028" fill-opacity="0.921569"/><rect x="3" y="2" width="1" height="1" fill="#5a5032" fill-opacity="0.882353"/><rect x="4" y="2" width="1" height="1" fill="#78503c" fill-opacity="0.843137"/>
+    <rect x="0" y="3" width="1" height="1" fill="#00781e"/><rect x="1" y="3" width="1" height="1" fill="#1e7828" fill-opacity="0.960784"/><rect x="2" y="3" width="1" height="1" fill="#3c7832" fill-opacity="0.921569"/><rect x="3" y="3" width="1" height="1" fill="#5a783c" fill-opacity="0.882353"/><rect x="4" y="3" width="1" height="1" fill="#787846" fill-opacity="0.843137"/>
+  </g>
+</svg>
