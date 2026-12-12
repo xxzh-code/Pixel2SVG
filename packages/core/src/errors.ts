@@ -2,7 +2,7 @@
  * 核心层可预期的错误类型。
  *
  * 所有错误都继承自 `Pixel2SvgError`，调用方可以只捕获基类，
- * 也可以按子类区分“裁剪为空”“颜色过多”“模式未实现”等情况。
+ * 也可以按子类区分“裁剪为空”“颜色过多”“模式不受支持”“用户取消”等情况。
  */
 
 /** 核心层所有可预期错误的基类。 */
@@ -41,15 +41,26 @@ export class CompactColorLimitError extends Pixel2SvgError {
   }
 }
 
-/** 当前阶段尚未实现的输出模式。 */
+/** 未知或不支持的输出模式。 */
 export class UnsupportedModeError extends Pixel2SvgError {
   override name = "UnsupportedModeError";
 
   readonly mode: string;
 
   constructor(mode: string) {
-    super(`输出模式「${mode}」尚未实现；当前仅支持 strict 和 compact。`);
+    super(
+      `输出模式「${mode}」不受支持；当前支持 strict、compact、merged、outline。`,
+    );
     this.mode = mode;
+  }
+}
+
+/** 用户通过 `ExportHooks.shouldCancel()` 取消了导出。 */
+export class ExportCancelled extends Pixel2SvgError {
+  override name = "ExportCancelled";
+
+  constructor(message = "导出已取消。") {
+    super(message);
   }
 }
 

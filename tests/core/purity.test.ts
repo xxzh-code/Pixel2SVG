@@ -59,6 +59,17 @@ describe("packages/core 纯度", () => {
       ["createImageBitmap", /\bcreateImageBitmap\s*\(/],
       ["OffscreenCanvas", /\bOffscreenCanvas\b/],
       ["ImageData", /\bImageData\b/],
+      ["self", /\bself\s*[.[]/],
+      ["global", /\bglobal\s*[.[]/],
+      ["globalThis", /\bglobalThis\s*[.[]/],
+      ["TextDecoder", /\bTextDecoder\b/],
+      ["TextEncoder", /\bTextEncoder\b/],
+      ["atob", /\batob\s*\(/],
+      ["btoa", /\bbtoa\s*\(/],
+      ["fetch", /\bfetch\s*\(/],
+      ["crypto", /\bcrypto\s*[.[]/],
+      ["setTimeout", /\bsetTimeout\s*\(/],
+      ["console", /\bconsole\s*[.[]/],
     ];
     const violations: string[] = [];
 

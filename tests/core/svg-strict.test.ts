@@ -7,6 +7,7 @@ import {
   escapeXml,
   exportSvg,
 } from "@pixel2svg/core";
+import type { PixelMode } from "@pixel2svg/core";
 
 import {
   collectVisiblePixelMismatches,
@@ -165,15 +166,15 @@ describe("exportSvg strict", () => {
     expect(result.svg).toContain("0 个不透明或半透明像素");
   });
 
-  it("merged / outline 尚未实现时抛 UnsupportedModeError", () => {
+  it("未知输出模式抛 UnsupportedModeError", () => {
     const image = makeImage(1, 1, () => [1, 2, 3, 255]);
 
-    expect(() => exportSvg(image, { ...BASE_OPTIONS, mode: "merged" })).toThrow(
-      UnsupportedModeError,
-    );
-    expect(() => exportSvg(image, { ...BASE_OPTIONS, mode: "outline" })).toThrow(
-      UnsupportedModeError,
-    );
+    expect(() =>
+      exportSvg(image, { ...BASE_OPTIONS, mode: "smooth" as PixelMode }),
+    ).toThrow(UnsupportedModeError);
+    expect(() =>
+      exportSvg(image, { ...BASE_OPTIONS, mode: "smooth" as PixelMode }),
+    ).toThrow(/不受支持/);
   });
 
   it("校验 scale、tolerance 与 alphaThreshold", () => {

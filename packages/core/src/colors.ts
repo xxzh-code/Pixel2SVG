@@ -1,7 +1,8 @@
 import { assertValidBitmap } from "./bitmap";
 import { MAX_COMPACT_COLORS } from "./constants";
 import { CompactColorLimitError } from "./errors";
-import type { BitmapImage } from "./types";
+import { reportProgress, throwIfCancelled } from "./progress";
+import type { BitmapImage, ExportHooks } from "./types";
 
 /** 一种可见 RGBA 颜色。 */
 export interface RgbaColor {
@@ -85,28 +86,47 @@ export function countVisibleColors(
  * 第一遍统计颜色数并在超过 `limit` 时立即抛 `CompactColorLimitError`（与旧版
  * `_collect_compact_positions` 一致）；第二遍按扫描顺序填充 `Uint32Array` 位置。
  * 返回的组按颜色键升序排列，保证 path 顺序稳定且与旧版一致。
+ *
+ * 传入 `hooks` 时，第一遍按 legacy 节奏（每 8 行或最后一行）报告
+ * `(y + 1, height + opaqueCount)` 进度，并在每行检查取消。
  */
 export function collectCompactColorGroups(
   image: BitmapImage,
   limit: number = MAX_COMPACT_COLORS,
+  hooks: ExportHooks = {},
 ): CompactColorGroup[] {
   assertValidBitmap(image);
 
   const maximum = normalizeColorLimit(limit, MAX_COMPACT_COLORS);
   const rgba = image.rgba;
+  const width = image.width;
+  const height = image.height;
+  const total = height + image.opaqueCount;
   const counts = new Map<number, number>();
 
-  for (let offset = 0; offset < rgba.length; offset += 4) {
-    const alpha = rgba[offset + 3]!;
-    if (alpha === 0) {
-      continue;
+  throwIfCancelled(hooks);
+
+  for (let y = 0; y < height; y += 1) {
+    throwIfCancelled(hooks);
+    const rowStart = y * width * 4;
+
+    for (let x = 0; x < width; x += 1) {
+      const offset = rowStart + x * 4;
+      const alpha = rgba[offset + 3]!;
+      if (alpha === 0) {
+        continue;
+      }
+      const key = rgbaToColorKey(rgba[offset]!, rgba[offset + 1]!, rgba[offset + 2]!, alpha);
+      const nextCount = (counts.get(key) ?? 0) + 1;
+      if (nextCount === 1 && counts.size >= maximum) {
+        throw new CompactColorLimitError(maximum + 1, maximum);
+      }
+      counts.set(key, nextCount);
     }
-    const key = rgbaToColorKey(rgba[offset]!, rgba[offset + 1]!, rgba[offset + 2]!, alpha);
-    const nextCount = (counts.get(key) ?? 0) + 1;
-    if (nextCount === 1 && counts.size >= maximum) {
-      throw new CompactColorLimitError(maximum + 1, maximum);
+
+    if (y % 8 === 0 || y + 1 === height) {
+      reportProgress(hooks, y + 1, total);
     }
-    counts.set(key, nextCount);
   }
 
   const keys = [...counts.keys()].sort((first, second) => first - second);
@@ -118,16 +138,22 @@ export function collectCompactColorGroups(
   const groupsByKey = new Map(groups.map((group) => [group.key, group]));
   const cursors = new Map<number, number>();
 
-  for (let offset = 0; offset < rgba.length; offset += 4) {
-    const alpha = rgba[offset + 3]!;
-    if (alpha === 0) {
-      continue;
+  for (let y = 0; y < height; y += 1) {
+    throwIfCancelled(hooks);
+    const rowStart = y * width * 4;
+
+    for (let x = 0; x < width; x += 1) {
+      const offset = rowStart + x * 4;
+      const alpha = rgba[offset + 3]!;
+      if (alpha === 0) {
+        continue;
+      }
+      const key = rgbaToColorKey(rgba[offset]!, rgba[offset + 1]!, rgba[offset + 2]!, alpha);
+      const group = groupsByKey.get(key)!;
+      const cursor = cursors.get(key) ?? 0;
+      group.positions[cursor] = y * width + x;
+      cursors.set(key, cursor + 1);
     }
-    const key = rgbaToColorKey(rgba[offset]!, rgba[offset + 1]!, rgba[offset + 2]!, alpha);
-    const group = groupsByKey.get(key)!;
-    const cursor = cursors.get(key) ?? 0;
-    group.positions[cursor] = offset / 4;
-    cursors.set(key, cursor + 1);
   }
 
   return groups;

@@ -1,13 +1,14 @@
 import { MAX_PIXELS } from "./constants";
 import { BitmapValidationError } from "./errors";
+import { basename } from "./path-name";
 import { countAlpha } from "./stats";
 import type { BitmapImage, BitmapRegion } from "./types";
 
 /** 从内存 RGBA 构造位图时可以附带的信息。 */
 export interface BitmapFromRgbaOptions {
-  /** 用于 SVG `<title>` 的原始文件名；默认 "image"。 */
+  /** 用于 SVG `<title>` 的原始文件名或路径；保存时规范化为 basename。 */
   sourceName?: string;
-  /** 原始格式，例如 "PNG"；默认 "RGBA"。 */
+  /** 原始格式，例如 "PNG"；保存时统一大写。 */
   format?: string;
   /** 动图帧数；默认 1。 */
   frames?: number;
@@ -66,8 +67,9 @@ export function bitmapFromRgba(
     width,
     height,
     rgba: data,
-    sourceName: options.sourceName ?? "image",
-    format: options.format ?? "RGBA",
+    // 对齐 legacy bitmap_from_rgba：source 取 basename，format 统一大写。
+    sourceName: basename(options.sourceName ?? "clipboard.png"),
+    format: (options.format ?? "CLIPBOARD").toUpperCase(),
     frames,
     opaqueCount,
     translucentCount,

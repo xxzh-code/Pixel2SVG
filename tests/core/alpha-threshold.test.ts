@@ -68,22 +68,25 @@ describe("applyAlphaThreshold", () => {
     expect(filtered.region).toEqual({ x: 2, y: 3, width: 4, height: 1 });
   });
 
-  it("归一化阈值时截断小数并 clamp 到 0–255", () => {
+  it("归一化阈值时截断小数并 clamp 到产品范围 0–254", () => {
     expect(normalizeAlphaThreshold(-10)).toBe(0);
     expect(normalizeAlphaThreshold(0.9)).toBe(0);
     expect(normalizeAlphaThreshold(50.9)).toBe(50);
-    expect(normalizeAlphaThreshold(999)).toBe(255);
+    expect(normalizeAlphaThreshold(254.9)).toBe(254);
+    expect(normalizeAlphaThreshold(255)).toBe(254);
+    expect(normalizeAlphaThreshold(999)).toBe(254);
     expect(() => normalizeAlphaThreshold(Number.NaN)).toThrow(InvalidExportOptionsError);
     expect(() => normalizeAlphaThreshold(Number.POSITIVE_INFINITY)).toThrow(
       InvalidExportOptionsError,
     );
   });
 
-  it("阈值 255 会把所有像素变透明", () => {
+  it("阈值上限 254 会隐藏 alpha≤254 并保留完全不透明的 255", () => {
     const image = thresholdImage();
     const filtered = applyAlphaThreshold(image, 255);
 
-    expect(alphaValues(filtered)).toEqual([0, 0, 0, 0]);
-    expect(filtered.opaqueCount).toBe(0);
+    expect(alphaValues(filtered)).toEqual([0, 0, 0, 255]);
+    expect(filtered.opaqueCount).toBe(1);
+    expect(filtered.translucentCount).toBe(0);
   });
 });

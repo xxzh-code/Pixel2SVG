@@ -65,6 +65,20 @@ export interface ExportOptions {
 }
 
 /**
+ * 导出过程的纯函数 hooks。
+ *
+ * 不引入 DOM 的 `AbortSignal` 或 Worker 消息类型，core 只调用普通函数：
+ * - `onProgress(done, total)`：单调递增的工作量；不同模式的 total 语义见各渲染器。
+ * - `shouldCancel()`：返回 true 时抛出 `ExportCancelled`，不会返回部分 SVG。
+ *
+ * Phase 3 接 Worker 时可以在平台层把这些函数换成消息协议，core API 无需改动。
+ */
+export interface ExportHooks {
+  onProgress?: (done: number, total: number) => void;
+  shouldCancel?: () => boolean;
+}
+
+/**
  * `exportSvg` 的返回值。
  *
  * 对应旧版 `ExportResult` 的核心字段：旧版把 SVG 写入文件，TS 版本直接返回字符串，

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" viewBox="0 0 2 2" version="1.1" data-pixel-mode="outline" data-tolerance="0" shape-rendering="crispEdges">
+  <title>scale.png · 像素矢量</title>
+  <desc>Pixel2SVG 轮廓合并转换：相邻像素的 RGBA 每通道差不超过 0 时连通，沿像素边追踪任意正交轮廓（evenodd 填充，含孔洞）；透明像素保持透明。</desc>
+  <g id="pixels">
+    <path fill="#010203" fill-rule="evenodd" d="M0 0h2v2h-2z"/>
+  </g>
+</svg>

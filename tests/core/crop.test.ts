@@ -72,6 +72,15 @@ describe("cropBitmap", () => {
     ]);
   });
 
+  it("小数坐标按 legacy box 语义截断", () => {
+    const image = sourceImage();
+    const crop = cropBitmap(image, 1.9, 1.2, 3.7, 2.6);
+
+    expect(crop.width).toBe(4);
+    expect(crop.height).toBe(2);
+    expect(crop.region).toEqual({ x: 1, y: 1, width: 4, height: 2 });
+  });
+
   it("空区域或完全越界时抛 CropError", () => {
     const image = sourceImage();
 

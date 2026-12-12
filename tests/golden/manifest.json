@@ -1,5 +1,5 @@
 {
-  "generatedBy": "legacy/pixel2svg_core.py (v1.5); one-off generation, CI never runs Python",
+  "generatedBy": "legacy/pixel2svg_core.py (v1.5); manual one-off generation, CI never runs Python",
   "cases": [
     {
       "name": "demo",
@@ -114,6 +114,70 @@
           "region": null,
           "svgFile": "demo.threshold-strict.svg",
           "processedRgbaBase64": "AAAAAAAAAAAiG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/yIbQf8iG0H/IhtB/wAAAAAAAAAAAAAAACsgQv8rIEL/KyBC/ysgQv8rIEL///S+ACsgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8rIEL/KyBC/ysgQv8AAAAANSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ///9L4ANSVD///0vgA1JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD///0vgA1JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/NSVD/zUlQ/81JUP/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/PipE/z4qRP8+KkT/SC9F/0gvRf9IL0X/SC9F/0gvRf//9L4ASC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X///S+AP/0vgBIL0X/SC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X/SC9F///WZv//1mb//9Zm///WZv//1mb/SC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X/SC9F/0gvRf9IL0X/UjRG/1I0Rv9SNEb/UjRG/1I0Rv9SNEb/UjRG/1I0Rv9SNEb/UjRG/1I0Rv9SNEb///S+AFI0Rv9SNEb/UjRG/1I0Rv//9L4AUjRG/1I0Rv9SNEb/UjRG/1I0Rv9SNEb/UjRG/1I0Rv//1mb//9Zm///spP//7KT//+yk///spP//7KT//9Zm///WZv9SNEb/UjRG/1I0Rv9SNEb/UjRG/1I0Rv9SNEb/UjRG/1I0Rv9SNEb/UjRG/1I0Rv9SNEb/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP//1mb//+yk///spP//7KT//+yk///spP//7KT//+yk///WZv9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/WzlI/1s5SP9bOUj/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J///WZv//7KT//+yk///spP//7KT//+yk///spP//7KT//+yk///spP//1mb/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/ZT5J/2U+Sf9lPkn/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK///WZv//7KT//+yk///spP//7KT//+yk///spP//7KT//+yk///spP//1mb/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/bkNK/25DSv9uQ0r/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL///WZv//7KT//+yk///spP//7KT//+yk///spP//7KT//+yk///spP//1mb/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/eEhL/3hIS/94SEv/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M///WZv//7KT//+yk///spP//7KT//+yk///spP//7KT//+yk///spP//1mb/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/gk1M/4JNTP+CTUz/i1JN/4tSTf+LUk3///S+AItSTf+LUk3/i1JN/4tSTf+LUk3/i1JN/4tSTf+LUk3/i1JN/4tSTf+LUk3/i1JN/4tSTf+LUk3/i1JN/4tSTf//9L4Ai1JN/4tSTf+LUk3/i1JN///WZv//7KT//+yk///spP//7KT//+yk///spP//7KT//+yk///spP//1mb/i1JN/4tSTf+LUk3/i1JN/4tSTf+LUk3/i1JN/4tSTf+LUk3/i1JN/4tSTf+LUk3/lVdP/5VXT/+VV0//lVdP/5VXT/+VV0//lVdP/5VXT///9L4AlVdP/5VXT/+VV0//lVdP/5VXT/+VV0//lVdP/5VXT/+VV0//lVdP/5VXT/+VV0//lVdP/5VXT/+VV0//lVdP/5VXT///sV7//7Fe//+xXv//sV7//7Fe//+xXv//sV7//7Fe//+xXv+VV0//lVdP/5VXT/+VV0//lVdP/5VXT/+VV0//lVdP/5VXT/+VV0//lVdP/5VXT/+VV0//nlxQ/55cUP+eXFD/nlxQ/55cUP+eXFD/LyRJ/y8kSf+eXFD/nlxQ/55cUP+eXFD/nlxQ/55cUP+eXFD/nlxQ/55cUP8vJEn/LyRJ/55cUP//9L4AnlxQ/55cUP+eXFD/nlxQ/55cUP//sV7//7Fe//+xXv//sV7//7Fe//+xXv//sV7//7Fe//+xXv+eXFD/nlxQ/55cUP+eXFD/nlxQ/55cUP+eXFD/nlxQ/55cUP+eXFD/nlxQ/y8kSf+eXFD/qGFR/6hhUf+oYVH/qGFR/y8kSf8vJEn/LyRJ/y8kSf+oYVH/qGFR/6hhUf+oYVH/qGFR/6hhUf+oYVH/qGFR/6hhUf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf+oYVH/qGFR/6hhUf+oYVH/qGFR//+xXv//sV7//7Fe//+xXv8vJEn/LyRJ/y8kSf+oYVH/LyRJ/6hhUf+oYVH/qGFR/6hhUf+oYVH/qGFR/6hhUf8vJEn/LyRJ/y8kSf8vJEn/smZS/7JmUv8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/smZS/y8kSf+yZlL/smZS/7JmUv+yZlL/smZS/7JmUv8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/smZS/7JmUv+yZlL/smZS/7JmUv+yZlL/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf+yZlL/smZS/7JmUv+yZlL/smZS/7JmUv8vJEn/LyRJ/y8kSf8vJEn/u2tT/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf+7a1P/u2tT/7trU/+7a1P/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/u2tT/7trU/+7a1P/u2tT/7trU/8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/u2tT/7trU/+7a1P/u2tT/y8kSf8vJEn/LyRJ/y8kSf8vJEn/xXBU/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/xXBU/x8rP/8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/8VwVP/FcFT/Hys//y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/xXBU/8VwVP8vJEn/Hys//y8kSf8vJEn/LyRJ/y8kSf8vJEn/Hys//x8rP/8fKz//LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8fKz//LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8fKz//Hys//x8rP/8fKz//Hys//y8kSf8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8vJEn/LyRJ/y8kSf8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8vJEn/LyRJ/y8kSf8vJEn/LyRJ/y8kSf8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//y8kSf8vJEn/LyRJ/x8rP/8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8vJEn/LyRJ/y8kSf8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//y8kSf8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8fKz//LyRJ/y8kSf8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//LyRJ/x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//LyRJ/y8kSf8vJEn/Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//LyRJ/x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//LyRJ/x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//y8kSf8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Hys//x8rP/8fKz//Lltp/y5baf8uW2n/UXd7/y5baf8uW2n/Lltp/y5baf8uW2n/Lltp/1F3e/8uW2n/4lw6/xgjLf8uW2n/Lltp/y5baf9Rd3v/Lltp/y5baf8uW2n/Lltp/y5baf8uW2n/UXd7//+3Y/8uW2n//7dj/y5baf//t2P/Lltp//+3Y/8uW2n//7dj/y5baf//t2P/Lltp/y5baf9Rd3v/Lltp/y5baf8uW2n/Lltp/y5baf8uW2n/UXd7/y5baf8uW2n/Kldl/ypXZf8qV2X/Kldl/ypXZf8qV2X/Kldl/01zd/8qV2X/Kldl/ypXZf8qV2X/Kldl/xgjLf9Nc3f/Kldl/ypXZf8qV2X/Kldl/ypXZf8qV2X/TXN3/ypXZf8qV2X/Kldl/ypXZf//t2P/Kldl//+3Y/8qV2X//7dj/ypXZf//t2P/Kldl//+3Y/9Nc3f/Kldl/ypXZf8qV2X/Kldl/ypXZf8qV2X/TXN3/ypXZf8qV2X/Kldl/ypXZf8qV2X/J1Ni/ydTYv8nU2L/J1Ni/0pvdP8nU2L/J1Ni/ydTYv8nU2L/Eh0o/xIdKP8SHSj/Eh0o/xIdKP8SHSj/Eh0o/xIdKP8nU2L/Sm90/ydTYv8nU2L/J1Ni/ydTYv8nU2L/J1Ni/0pvdP8nU2L//7dj/ydTYv//t2P/J1Ni//+3Y/9Kb3T//7dj/ydTYv8nU2L/J1Ni/ydTYv8nU2L/Sm90/ydTYv8nU2L/J1Ni/ydTYv8nU2L/J1Ni/ydTYv8nU2L/I1Bf/yNQX/8jUF//I1Bf/yNQX/8jUF//I1Bf/yNQX/9GbHH/I1Bf/yNQX/8jUF//I1Bf/yNQX/8jUF//Rmxx/yNQX/8jUF//I1Bf/yNQX/8jUF//I1Bf/0Zscf8jUF//I1Bf/yNQX///t2P/I1Bf//+3Y/9GbHH//7dj/yNQX///t2P/I1Bf//+3Y/8jUF//Rmxx/yNQX/8jUF//I1Bf/yNQX/8jUF//I1Bf/0Zscf8jUF//I1Bf/yNQX/8jUF//IExc/yBMXP8gTFz/IExc/yBMXP9DaG7/IExc/yBMXP8gTFz/IExc/yBMXP8gTFz/Q2hu/yBMXP8gTFz/IExc/yBMXP8gTFz/IExc/0Nobv8gTFz/IExc/yBMXP8gTFz/IExc/yBMXP9DaG7//7dj/yBMXP//t2P/IExc//+3Y/8gTFz//7dj/yBMXP8gTFz/IExc/yBMXP8gTFz/IExc/0Nobv8gTFz/IExc/yBMXP8gTFz/IExc/yBMXP8gTFz/HEhY/xxIWP8/ZGr/HEhY/xxIWP8cSFj/HEhY/xxIWP8cSFj/P2Rq/xxIWP8cSFj/HEhY/xxIWP8cSFj/HEhY/z9kav8cSFj/HEhY/xxIWP8cSFj/HEhY/xxIWP8/ZGr/HEhY/xxIWP8cSFj/HEhY//+3Y/8cSFj//7dj/xxIWP//t2P/HEhY/xxIWP8cSFj/HEhY/z9kav8cSFj/HEhY/xxIWP8cSFj/HEhY/xxIWP8/ZGr/HEhY/xxIWP8cSFj/GUVV/xlFVf8ZRVX/GUVV/xlFVf8ZRVX/PGFn/xlFVf8ZRVX/GUVV/xlFVf8ZRVX/GUVV/zxhZ/8ZRVX/GUVV/xlFVf8ZRVX/GUVV/xlFVf88YWf/GUVV/xlFVf8ZRVX/GUVV/xlFVf8ZRVX/PGFn/xlFVf//t2P/GUVV//+3Y/8ZRVX/GUVV/zxhZ/8ZRVX/GUVV/xlFVf8ZRVX/GUVV/xlFVf88YWf/GUVV/xlFVf8ZRVX/GUVV/xlFVf8ZRVX/AAAAABVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8VQVL/FUFS/xVBUv8AAAAAAAAAAAAAAAASPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/xI+T/8SPk//Ej5P/wAAAAAAAAAA"
+        },
+        {
+          "id": "demo.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 278,
+          "colorPaths": 0,
+          "width": 48,
+          "height": 36,
+          "displayWidth": 48,
+          "displayHeight": 36,
+          "region": null,
+          "svgFile": "demo.merged.svg"
+        },
+        {
+          "id": "demo.merged-tolerance",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 30,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 236,
+          "colorPaths": 0,
+          "width": 48,
+          "height": 36,
+          "displayWidth": 48,
+          "displayHeight": 36,
+          "region": null,
+          "svgFile": "demo.merged-tolerance.svg"
+        },
+        {
+          "id": "demo.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 225,
+          "colorPaths": 0,
+          "width": 48,
+          "height": 36,
+          "displayWidth": 48,
+          "displayHeight": 36,
+          "region": null,
+          "svgFile": "demo.outline.svg"
+        },
+        {
+          "id": "demo.outline-tolerance",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 30,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 111,
+          "colorPaths": 0,
+          "width": 48,
+          "height": 36,
+          "displayWidth": 48,
+          "displayHeight": 36,
+          "region": null,
+          "svgFile": "demo.outline-tolerance.svg"
         }
       ],
       "colorChecks": []
@@ -160,6 +224,38 @@
           "displayHeight": 2,
           "region": null,
           "svgFile": "alpha.compact.svg"
+        },
+        {
+          "id": "alpha.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 3,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "alpha.merged.svg"
+        },
+        {
+          "id": "alpha.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 3,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "alpha.outline.svg"
         }
       ],
       "colorChecks": []
@@ -206,6 +302,38 @@
           "displayHeight": 5,
           "region": null,
           "svgFile": "reconstruct.compact.svg"
+        },
+        {
+          "id": "reconstruct.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 23,
+          "colorPaths": 0,
+          "width": 7,
+          "height": 5,
+          "displayWidth": 7,
+          "displayHeight": 5,
+          "region": null,
+          "svgFile": "reconstruct.merged.svg"
+        },
+        {
+          "id": "reconstruct.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 23,
+          "colorPaths": 0,
+          "width": 7,
+          "height": 5,
+          "displayWidth": 7,
+          "displayHeight": 5,
+          "region": null,
+          "svgFile": "reconstruct.outline.svg"
         }
       ],
       "colorChecks": []
@@ -276,6 +404,60 @@
           "processedRgbaBase64": "HigU9TwoHutaKCjhHlAe9TxQKOtaUDLh"
         },
         {
+          "id": "crop.region-merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": {
+            "x": 1,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          },
+          "rectCount": 6,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          },
+          "svgFile": "crop.region-merged.svg",
+          "processedRgbaBase64": "HigU9TwoHutaKCjhHlAe9TxQKOtaUDLh"
+        },
+        {
+          "id": "crop.region-outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": {
+            "x": 1,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          },
+          "rectCount": 6,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 3,
+            "height": 2
+          },
+          "svgFile": "crop.region-outline.svg",
+          "processedRgbaBase64": "HigU9TwoHutaKCjhHlAe9TxQKOtaUDLh"
+        },
+        {
           "id": "crop.clamped-strict",
           "mode": "strict",
           "scale": 1,
@@ -327,6 +509,74 @@
       "colorChecks": []
     },
     {
+      "name": "fractional-crop",
+      "sourceName": "fractional_crop.png",
+      "format": "PNG",
+      "frames": 1,
+      "width": 6,
+      "height": 5,
+      "rgbaBase64": "AAAA/x4ACvU8ABTrWgAe4XgAKNeWADLNACgK/x4oFPU8KB7rWigo4XgoMteWKDzNAFAU/x5QHvU8UCjrWlAy4XhQPNeWUEbNAHge/x54KPU8eDLrWng84Xh4RteWeFDNAKAo/x6gMvU8oDzrWqBG4XigUNeWoFrN",
+      "opaqueCount": 30,
+      "translucentCount": 25,
+      "exports": [
+        {
+          "id": "fractional-crop.strict",
+          "mode": "strict",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": {
+            "x": 1.9,
+            "y": 1.2,
+            "width": 3.7,
+            "height": 2.6
+          },
+          "rectCount": 8,
+          "colorPaths": 0,
+          "width": 4,
+          "height": 2,
+          "displayWidth": 4,
+          "displayHeight": 2,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 2
+          },
+          "svgFile": "fractional-crop.strict.svg",
+          "processedRgbaBase64": "HigU9TwoHutaKCjheCgy1x5QHvU8UCjrWlAy4XhQPNc="
+        },
+        {
+          "id": "fractional-crop.compact",
+          "mode": "compact",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": {
+            "x": 1.9,
+            "y": 1.2,
+            "width": 3.7,
+            "height": 2.6
+          },
+          "rectCount": 8,
+          "colorPaths": 8,
+          "width": 4,
+          "height": 2,
+          "displayWidth": 4,
+          "displayHeight": 2,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 2
+          },
+          "svgFile": "fractional-crop.compact.svg",
+          "processedRgbaBase64": "HigU9TwoHutaKCjheCgy1x5QHvU8UCjrWlAy4XhQPNc="
+        }
+      ],
+      "colorChecks": []
+    },
+    {
       "name": "threshold",
       "sourceName": "alpha_threshold.png",
       "format": "PNG",
@@ -370,6 +620,162 @@
           "region": null,
           "svgFile": "threshold.compact.svg",
           "processedRgbaBase64": "ChQeAAoUHgAKFB6AChQe/w=="
+        },
+        {
+          "id": "threshold.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 50,
+          "crop": null,
+          "rectCount": 2,
+          "colorPaths": 0,
+          "width": 4,
+          "height": 1,
+          "displayWidth": 4,
+          "displayHeight": 1,
+          "region": null,
+          "svgFile": "threshold.merged.svg",
+          "processedRgbaBase64": "ChQeAAoUHgAKFB6AChQe/w=="
+        },
+        {
+          "id": "threshold.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 50,
+          "crop": null,
+          "rectCount": 2,
+          "colorPaths": 0,
+          "width": 4,
+          "height": 1,
+          "displayWidth": 4,
+          "displayHeight": 1,
+          "region": null,
+          "svgFile": "threshold.outline.svg",
+          "processedRgbaBase64": "ChQeAAoUHgAKFB6AChQe/w=="
+        }
+      ],
+      "colorChecks": []
+    },
+    {
+      "name": "crop-threshold",
+      "sourceName": "crop_threshold.png",
+      "format": "PNG",
+      "frames": 1,
+      "width": 6,
+      "height": 5,
+      "rgbaBase64": "AAAAAR4ACiY8ABRLWgAecHgAKJWWADK6ACgKNh4oFFs8KB6AWigopXgoMsqWKDzvAFAUax5QHpA8UCi1WlAy2nhQPP+WUEYkAHgeoB54KMU8eDLqWng8D3h4RjSWeFBZAKAo1R6gMvo8oDwfWqBGRHigUGmWoFqO",
+      "opaqueCount": 30,
+      "translucentCount": 29,
+      "exports": [
+        {
+          "id": "crop-threshold.strict",
+          "mode": "strict",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 100,
+          "crop": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "rectCount": 9,
+          "colorPaths": 0,
+          "width": 4,
+          "height": 3,
+          "displayWidth": 4,
+          "displayHeight": 3,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "svgFile": "crop-threshold.strict.svg",
+          "processedRgbaBase64": "HigUADwoHoBaKCileCgyyh5QHpA8UCi1WlAy2nhQPP8eeCjFPHgy6lp4PAB4eEYA"
+        },
+        {
+          "id": "crop-threshold.compact",
+          "mode": "compact",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 100,
+          "crop": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "rectCount": 9,
+          "colorPaths": 9,
+          "width": 4,
+          "height": 3,
+          "displayWidth": 4,
+          "displayHeight": 3,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "svgFile": "crop-threshold.compact.svg",
+          "processedRgbaBase64": "HigUADwoHoBaKCileCgyyh5QHpA8UCi1WlAy2nhQPP8eeCjFPHgy6lp4PAB4eEYA"
+        },
+        {
+          "id": "crop-threshold.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 100,
+          "crop": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "rectCount": 9,
+          "colorPaths": 0,
+          "width": 4,
+          "height": 3,
+          "displayWidth": 4,
+          "displayHeight": 3,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "svgFile": "crop-threshold.merged.svg",
+          "processedRgbaBase64": "HigUADwoHoBaKCileCgyyh5QHpA8UCi1WlAy2nhQPP8eeCjFPHgy6lp4PAB4eEYA"
+        },
+        {
+          "id": "crop-threshold.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 100,
+          "crop": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "rectCount": 9,
+          "colorPaths": 0,
+          "width": 4,
+          "height": 3,
+          "displayWidth": 4,
+          "displayHeight": 3,
+          "region": {
+            "x": 1,
+            "y": 1,
+            "width": 4,
+            "height": 3
+          },
+          "svgFile": "crop-threshold.outline.svg",
+          "processedRgbaBase64": "HigUADwoHoBaKCileCgyyh5QHpA8UCi1WlAy2nhQPP8eeCjFPHgy6lp4PAB4eEYA"
         }
       ],
       "colorChecks": []
@@ -401,6 +807,23 @@
           "region": null,
           "svgFile": "threshold-boundary.strict.svg",
           "processedRgbaBase64": "WlBGAFpQRv9aUEYA"
+        },
+        {
+          "id": "threshold-boundary.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 254,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 1,
+          "displayWidth": 3,
+          "displayHeight": 1,
+          "region": null,
+          "svgFile": "threshold-boundary.outline.svg",
+          "processedRgbaBase64": "WlBGAFpQRv9aUEYA"
         }
       ],
       "colorChecks": []
@@ -431,6 +854,38 @@
           "displayHeight": 8,
           "region": null,
           "svgFile": "scale.strict.svg"
+        },
+        {
+          "id": "scale.merged",
+          "mode": "merged",
+          "scale": 4,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 2,
+          "height": 2,
+          "displayWidth": 8,
+          "displayHeight": 8,
+          "region": null,
+          "svgFile": "scale.merged.svg"
+        },
+        {
+          "id": "scale.outline",
+          "mode": "outline",
+          "scale": 2,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 2,
+          "height": 2,
+          "displayWidth": 4,
+          "displayHeight": 4,
+          "region": null,
+          "svgFile": "scale.outline.svg"
         }
       ],
       "colorChecks": []
@@ -461,6 +916,68 @@
           "displayHeight": 1,
           "region": null,
           "svgFile": "escape.strict.svg"
+        },
+        {
+          "id": "escape.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 2,
+          "colorPaths": 0,
+          "width": 2,
+          "height": 1,
+          "displayWidth": 2,
+          "displayHeight": 1,
+          "region": null,
+          "svgFile": "escape.merged.svg"
+        }
+      ],
+      "colorChecks": []
+    },
+    {
+      "name": "basename-format",
+      "sourceName": "C:\\tmp\\folder\\basename demo.png",
+      "format": "png",
+      "frames": 1,
+      "width": 3,
+      "height": 2,
+      "rgbaBase64": "AAAe/ygAHv9QAB7/ADwe/yg8Hv9QPB7/",
+      "opaqueCount": 6,
+      "translucentCount": 0,
+      "exports": [
+        {
+          "id": "basename-format.strict",
+          "mode": "strict",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 6,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "basename-format.strict.svg"
+        },
+        {
+          "id": "basename-format.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 6,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "basename-format.merged.svg"
         }
       ],
       "colorChecks": []
@@ -507,6 +1024,38 @@
           "displayHeight": 2,
           "region": null,
           "svgFile": "transparent.compact.svg"
+        },
+        {
+          "id": "transparent.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 0,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "transparent.merged.svg"
+        },
+        {
+          "id": "transparent.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 0,
+          "colorPaths": 0,
+          "width": 3,
+          "height": 2,
+          "displayWidth": 3,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "transparent.outline.svg"
         }
       ],
       "colorChecks": []
@@ -569,6 +1118,300 @@
           "displayHeight": 6,
           "region": null,
           "svgFile": "compact-mixed.compact.svg"
+        },
+        {
+          "id": "compact-mixed.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 49,
+          "colorPaths": 0,
+          "width": 9,
+          "height": 6,
+          "displayWidth": 9,
+          "displayHeight": 6,
+          "region": null,
+          "svgFile": "compact-mixed.outline.svg"
+        }
+      ],
+      "colorChecks": []
+    },
+    {
+      "name": "merged-solid",
+      "sourceName": "merged_solid.png",
+      "format": "PNG",
+      "frames": 1,
+      "width": 5,
+      "height": 4,
+      "rgbaBase64": "FFCg/xRQoP8UUKD/FFCg/xRQoP8UUKD/FFCg/xRQoP8UUKD/FFCg/xRQoP8UUKD/FFCg/xRQoP8UUKD/FFCg/xRQoP8UUKD/FFCg/xRQoP8=",
+      "opaqueCount": 20,
+      "translucentCount": 0,
+      "exports": [
+        {
+          "id": "merged-solid.merged",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 5,
+          "height": 4,
+          "displayWidth": 5,
+          "displayHeight": 4,
+          "region": null,
+          "svgFile": "merged-solid.merged.svg"
+        },
+        {
+          "id": "merged-solid.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 5,
+          "height": 4,
+          "displayWidth": 5,
+          "displayHeight": 4,
+          "region": null,
+          "svgFile": "merged-solid.outline.svg"
+        }
+      ],
+      "colorChecks": []
+    },
+    {
+      "name": "merged-tolerance",
+      "sourceName": "merged_tolerance.png",
+      "format": "PNG",
+      "frames": 1,
+      "width": 6,
+      "height": 2,
+      "rgbaBase64": "ZDI8/2YyPP9oMjz/ajI8/2wyPP9uMjz/ZDI8/2YyPP9oMjz/ajI8/2wyPP9uMjz/",
+      "opaqueCount": 12,
+      "translucentCount": 0,
+      "exports": [
+        {
+          "id": "merged-tolerance.merged-0",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 6,
+          "colorPaths": 0,
+          "width": 6,
+          "height": 2,
+          "displayWidth": 6,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "merged-tolerance.merged-0.svg"
+        },
+        {
+          "id": "merged-tolerance.merged-4",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 4,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 2,
+          "colorPaths": 0,
+          "width": 6,
+          "height": 2,
+          "displayWidth": 6,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "merged-tolerance.merged-4.svg"
+        },
+        {
+          "id": "merged-tolerance.merged-10",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 10,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 6,
+          "height": 2,
+          "displayWidth": 6,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "merged-tolerance.merged-10.svg"
+        },
+        {
+          "id": "merged-tolerance.outline-1",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 1,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 6,
+          "colorPaths": 0,
+          "width": 6,
+          "height": 2,
+          "displayWidth": 6,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "merged-tolerance.outline-1.svg"
+        },
+        {
+          "id": "merged-tolerance.outline-4",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 4,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 6,
+          "height": 2,
+          "displayWidth": 6,
+          "displayHeight": 2,
+          "region": null,
+          "svgFile": "merged-tolerance.outline-4.svg"
+        }
+      ],
+      "colorChecks": []
+    },
+    {
+      "name": "outline-hole",
+      "sourceName": "outline_hole.png",
+      "format": "PNG",
+      "frames": 1,
+      "width": 5,
+      "height": 5,
+      "rgbaBase64": "yDIo/8gyKP/IMij/yDIo/8gyKP/IMij/AAAAAAAAAAAAAAAAyDIo/8gyKP8AAAAAAAAAAAAAAADIMij/yDIo/wAAAAAAAAAAAAAAAMgyKP/IMij/yDIo/8gyKP/IMij/yDIo/w==",
+      "opaqueCount": 16,
+      "translucentCount": 0,
+      "exports": [
+        {
+          "id": "outline-hole.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 1,
+          "colorPaths": 0,
+          "width": 5,
+          "height": 5,
+          "displayWidth": 5,
+          "displayHeight": 5,
+          "region": null,
+          "svgFile": "outline-hole.outline.svg"
+        }
+      ],
+      "colorChecks": []
+    },
+    {
+      "name": "outline-disconnected",
+      "sourceName": "outline_disconnected.png",
+      "format": "PNG",
+      "frames": 1,
+      "width": 6,
+      "height": 4,
+      "rgbaBase64": "/wAA//8AAP8AAAAAAAAAAAAAAAAAAAAA/wAA//8AAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAP//AAD/AAAAAAAAAAAAAAAAAAAAAP8AAP//AAD/",
+      "opaqueCount": 8,
+      "translucentCount": 0,
+      "exports": [
+        {
+          "id": "outline-disconnected.outline",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 2,
+          "colorPaths": 0,
+          "width": 6,
+          "height": 4,
+          "displayWidth": 6,
+          "displayHeight": 4,
+          "region": null,
+          "svgFile": "outline-disconnected.outline.svg"
+        }
+      ],
+      "colorChecks": []
+    },
+    {
+      "name": "outline-random",
+      "sourceName": "outline_random.png",
+      "format": "PNG",
+      "frames": 1,
+      "width": 10,
+      "height": 8,
+      "rgbaBase64": "AAAAACkDC/9SBhb/ewkh/6QMLP/NDzeA9hJC/x8VTf9IGFj/cRtj/wc1E/8wOB7/WTsp/4I+NP+rQT+A1ERK//1HVf8mSmD/T01r/wAAAAAOaib/N20x/2BwPP+Jc0eAsnZS/wAAAAAEfGj/LX9z/1aCfoB/hYn/FZ85/wAAAABnpU+AkKha/7mrZf/irnD/C7F7/zS0hoBdt5H/hrqc/xzUTP9F11eAbtpi/5fdbf/A4Hj/6eOD/xLmjoA76Zn/ZOyk/43vr/8jCV+ATAxq/3UPdf+eEoD/xxWL//AYloAAAAAAQh6s/2sht/+UJML/Kj5y/1NBff8AAAAApUeT/85KnoD3Tan/IFC0/0lTv/9yVsr/m1nVgDFzhf9adpD/g3mb/6x8poDVf7H//oK8/yeFx/9QiNL/eYvdgKKO6P8=",
+      "opaqueCount": 74,
+      "translucentCount": 14,
+      "exports": [
+        {
+          "id": "outline-random.outline-0",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 74,
+          "colorPaths": 0,
+          "width": 10,
+          "height": 8,
+          "displayWidth": 10,
+          "displayHeight": 8,
+          "region": null,
+          "svgFile": "outline-random.outline-0.svg"
+        },
+        {
+          "id": "outline-random.outline-5",
+          "mode": "outline",
+          "scale": 1,
+          "tolerance": 5,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 74,
+          "colorPaths": 0,
+          "width": 10,
+          "height": 8,
+          "displayWidth": 10,
+          "displayHeight": 8,
+          "region": null,
+          "svgFile": "outline-random.outline-5.svg"
+        },
+        {
+          "id": "outline-random.merged-0",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 0,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 74,
+          "colorPaths": 0,
+          "width": 10,
+          "height": 8,
+          "displayWidth": 10,
+          "displayHeight": 8,
+          "region": null,
+          "svgFile": "outline-random.merged-0.svg"
+        },
+        {
+          "id": "outline-random.merged-5",
+          "mode": "merged",
+          "scale": 1,
+          "tolerance": 5,
+          "alphaThreshold": 0,
+          "crop": null,
+          "rectCount": 74,
+          "colorPaths": 0,
+          "width": 10,
+          "height": 8,
+          "displayWidth": 10,
+          "displayHeight": 8,
+          "region": null,
+          "svgFile": "outline-random.merged-5.svg"
         }
       ],
       "colorChecks": []

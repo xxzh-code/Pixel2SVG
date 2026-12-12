@@ -12,10 +12,8 @@ export function formatOpacity(alpha: number): string {
   }
 
   const normalized = Math.max(0, Math.min(255, Math.trunc(alpha)));
-  const text = (normalized / 255)
+  return (normalized / 255)
     .toFixed(6)
     .replace(/0+$/, "")
     .replace(/\.$/, "");
-
-  return text.length > 0 ? text : "0";
 }

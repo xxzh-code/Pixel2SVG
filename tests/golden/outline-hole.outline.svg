@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="5" height="5" viewBox="0 0 5 5" version="1.1" data-pixel-mode="outline" data-tolerance="0" shape-rendering="crispEdges">
+  <title>outline_hole.png · 像素矢量</title>
+  <desc>Pixel2SVG 轮廓合并转换：相邻像素的 RGBA 每通道差不超过 0 时连通，沿像素边追踪任意正交轮廓（evenodd 填充，含孔洞）；透明像素保持透明。</desc>
+  <g id="pixels">
+    <path fill="#c83228" fill-rule="evenodd" d="M0 0h5v5h-5zM2 1h-1v3h3v-3z"/>
+  </g>
+</svg>

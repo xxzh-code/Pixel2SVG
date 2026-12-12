@@ -1,16 +1,8 @@
-import type { BitmapImage } from "../types";
+import { reportProgress, throwIfCancelled } from "../progress";
 import { toHexColor } from "./color";
 import { buildSvgHeader, SVG_DOCUMENT_FOOTER } from "./document";
 import { formatOpacity } from "./opacity";
-
-/** strict / compact 渲染器的统一返回值。 */
-export interface SvgRenderResult {
-  svg: string;
-  /** 写入的 1×1 图形数量（strict 为 rect 数，compact 为子路径数）。 */
-  rectCount: number;
-  /** compact 的颜色 path 数；strict 为 0。 */
-  colorPaths: number;
-}
+import type { SvgRenderContext, SvgRenderResult } from "./types";
 
 /**
  * 严格逐像素模式：每个 alpha > 0 的像素生成一个独立的 1×1 `<rect>`。
@@ -19,13 +11,16 @@ export interface SvgRenderResult {
  * - `0 < alpha < 255` 写 `fill-opacity`；
  * - `alpha === 0` 不生成图形；
  * - 每行矩形拼成一行文本，与旧版 `export_svg` 的行结构保持一致。
+ * - 进度按 legacy 节奏：每 8 行或最后一行报告 `(y + 1, height)`。
  */
-export function renderStrictSvg(image: BitmapImage, scale: number): SvgRenderResult {
-  const lines: string[] = [buildSvgHeader(image, "strict", scale)];
+export function renderStrictSvg(context: SvgRenderContext): SvgRenderResult {
+  const { image, scale, hooks } = context;
+  const lines: string[] = [buildSvgHeader(image, "strict", scale, context.tolerance)];
   const { width, height, rgba } = image;
   let rectCount = 0;
 
   for (let y = 0; y < height; y += 1) {
+    throwIfCancelled(hooks);
     const rowStart = y * width * 4;
     const parts: string[] = [];
 
@@ -50,6 +45,9 @@ export function renderStrictSvg(image: BitmapImage, scale: number): SvgRenderRes
 
     if (parts.length > 0) {
       lines.push(`    ${parts.join("")}\n`);
+    }
+    if (y % 8 === 0 || y + 1 === height) {
+      reportProgress(hooks, y + 1, height);
     }
   }
 

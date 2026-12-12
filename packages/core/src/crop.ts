@@ -17,7 +17,8 @@ function clamp(value: number, minimum: number, maximum: number): number {
  * - 如果原图已经带 `region`，新选区坐标会累加。
  *
  * 旧版接收 `(left, top, right, bottom)`，TS 版本按产品选项统一为
- * `(x, y, width, height)`，`x + width` / `y + height` 对应旧版的 right / bottom。
+ * `(x, y, width, height)`。小数坐标按 legacy 的 `int(box)` 语义截断：
+ * `left = trunc(x)`、`right = trunc(x + width)`，而不是分别截断 x 与 width。
  */
 export function cropBitmap(
   image: BitmapImage,
@@ -34,8 +35,8 @@ export function cropBitmap(
 
   const left = clamp(Math.trunc(x), 0, image.width);
   const top = clamp(Math.trunc(y), 0, image.height);
-  const right = clamp(Math.trunc(x) + Math.trunc(width), left, image.width);
-  const bottom = clamp(Math.trunc(y) + Math.trunc(height), top, image.height);
+  const right = clamp(Math.trunc(x + width), left, image.width);
+  const bottom = clamp(Math.trunc(y + height), top, image.height);
 
   if (right <= left || bottom <= top) {
     throw new CropError("裁剪区域为空。");

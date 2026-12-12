@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3" viewBox="0 0 4 3" version="1.1" data-pixel-mode="compact" shape-rendering="crispEdges">
+  <title>crop_threshold.png · 像素矢量</title>
+  <desc>Pixel2SVG 紧凑逐像素转换：选区 1,1 起，4×3 像素；9 个不透明或半透明像素，每种 RGBA 颜色生成一条 path，路径由多个 1×1 正方形子路径组成；透明像素保持透明。</desc>
+  <g id="pixels">
+    <path fill="#1e501e" fill-opacity="0.564706" d="M0 1h1v1h-1z"/>
+    <path fill="#1e7828" fill-opacity="0.772549" d="M0 2h1v1h-1z"/>
+    <path fill="#3c281e" fill-opacity="0.501961" d="M1 0h1v1h-1z"/>
+    <path fill="#3c5028" fill-opacity="0.709804" d="M1 1h1v1h-1z"/>
+    <path fill="#3c7832" fill-opacity="0.917647" d="M1 2h1v1h-1z"/>
+    <path fill="#5a2828" fill-opacity="0.647059" d="M2 0h1v1h-1z"/>
+    <path fill="#5a5032" fill-opacity="0.854902" d="M2 1h1v1h-1z"/>
+    <path fill="#782832" fill-opacity="0.792157" d="M3 0h1v1h-1z"/>
+    <path fill="#78503c" d="M3 1h1v1h-1z"/>
+  </g>
+</svg>

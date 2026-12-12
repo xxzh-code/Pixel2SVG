@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="8" viewBox="0 0 10 8" version="1.1" data-pixel-mode="merged" data-tolerance="5" shape-rendering="crispEdges">
+  <title>outline_random.png · 像素矢量</title>
+  <desc>Pixel2SVG 合并块转换：相邻像素的 RGBA 每通道差不超过 5 时合并为矩形；透明像素保持透明。合并会改变逐像素结构，请按需要选用。</desc>
+  <g id="pixels">
+    <rect x="1" y="0" width="1" height="1" fill="#29030b"/>
+    <rect x="2" y="0" width="1" height="1" fill="#520616"/>
+    <rect x="3" y="0" width="1" height="1" fill="#7b0921"/>
+    <rect x="4" y="0" width="1" height="1" fill="#a40c2c"/>
+    <rect x="5" y="0" width="1" height="1" fill="#cd0f37" fill-opacity="0.501961"/>
+    <rect x="6" y="0" width="1" height="1" fill="#f61242"/>
+    <rect x="7" y="0" width="1" height="1" fill="#1f154d"/>
+    <rect x="8" y="0" width="1" height="1" fill="#481858"/>
+    <rect x="9" y="0" width="1" height="1" fill="#711b63"/>
+    <rect x="0" y="1" width="1" height="1" fill="#073513"/>
+    <rect x="1" y="1" width="1" height="1" fill="#30381e"/>
+    <rect x="2" y="1" width="1" height="1" fill="#593b29"/>
+    <rect x="3" y="1" width="1" height="1" fill="#823e34"/>
+    <rect x="4" y="1" width="1" height="1" fill="#ab413f" fill-opacity="0.501961"/>
+    <rect x="6" y="1" width="1" height="1" fill="#fd4755"/>
+    <rect x="7" y="1" width="1" height="1" fill="#264a60"/>
+    <rect x="8" y="1" width="1" height="1" fill="#4f4d6b"/>
+    <rect x="5" y="1" width="1" height="1" fill="#d4444a"/>
+    <rect x="0" y="2" width="1" height="1" fill="#0e6a26"/>
+    <rect x="2" y="2" width="1" height="1" fill="#60703c"/>
+    <rect x="3" y="2" width="1" height="1" fill="#897347" fill-opacity="0.501961"/>
+    <rect x="4" y="2" width="1" height="1" fill="#b27652"/>
+    <rect x="6" y="2" width="1" height="1" fill="#047c68"/>
+    <rect x="7" y="2" width="1" height="1" fill="#2d7f73"/>
+    <rect x="8" y="2" width="1" height="1" fill="#56827e" fill-opacity="0.501961"/>
+    <rect x="9" y="2" width="1" height="1" fill="#7f8589"/>
+    <rect x="1" y="2" width="1" height="1" fill="#376d31"/>
+    <rect x="0" y="3" width="1" height="1" fill="#159f39"/>
+    <rect x="2" y="3" width="1" height="1" fill="#67a54f" fill-opacity="0.501961"/>
+    <rect x="3" y="3" width="1" height="1" fill="#90a85a"/>
+    <rect x="4" y="3" width="1" height="1" fill="#b9ab65"/>
+    <rect x="5" y="3" width="1" height="1" fill="#e2ae70"/>
+    <rect x="6" y="3" width="1" height="1" fill="#0bb17b"/>
+    <rect x="7" y="3" width="1" height="1" fill="#34b486" fill-opacity="0.501961"/>
+    <rect x="8" y="3" width="1" height="1" fill="#5db791"/>
+    <rect x="9" y="3" width="1" height="1" fill="#86ba9c"/>
+    <rect x="0" y="4" width="1" height="1" fill="#1cd44c"/>
+    <rect x="1" y="4" width="1" height="1" fill="#45d757" fill-opacity="0.501961"/>
+    <rect x="2" y="4" width="1" height="1" fill="#6eda62"/>
+    <rect x="3" y="4" width="1" height="1" fill="#97dd6d"/>
+    <rect x="4" y="4" width="1" height="1" fill="#c0e078"/>
+    <rect x="5" y="4" width="1" height="1" fill="#e9e383"/>
+    <rect x="7" y="4" width="1" height="1" fill="#3be999"/>
+    <rect x="8" y="4" width="1" height="1" fill="#64eca4"/>
+    <rect x="9" y="4" width="1" height="1" fill="#8defaf"/>
+    <rect x="6" y="4" width="1" height="1" fill="#12e68e" fill-opacity="0.501961"/>
+    <rect x="0" y="5" width="1" height="1" fill="#23095f" fill-opacity="0.501961"/>
+    <rect x="1" y="5" width="1" height="1" fill="#4c0c6a"/>
+    <rect x="3" y="5" width="1" height="1" fill="#9e1280"/>
+    <rect x="4" y="5" width="1" height="1" fill="#c7158b"/>
+    <rect x="5" y="5" width="1" height="1" fill="#f01896" fill-opacity="0.501961"/>
+    <rect x="7" y="5" width="1" height="1" fill="#421eac"/>
+    <rect x="8" y="5" width="1" height="1" fill="#6b21b7"/>
+    <rect x="9" y="5" width="1" height="1" fill="#9424c2"/>
+    <rect x="2" y="5" width="1" height="1" fill="#750f75"/>
+    <rect x="0" y="6" width="1" height="1" fill="#2a3e72"/>
+    <rect x="1" y="6" width="1" height="1" fill="#53417d"/>
+    <rect x="3" y="6" width="1" height="1" fill="#a54793"/>
+    <rect x="4" y="6" width="1" height="1" fill="#ce4a9e" fill-opacity="0.501961"/>
+    <rect x="5" y="6" width="1" height="1" fill="#f74da9"/>
+    <rect x="6" y="6" width="1" height="1" fill="#2050b4"/>
+    <rect x="7" y="6" width="1" height="1" fill="#4953bf"/>
+    <rect x="8" y="6" width="1" height="1" fill="#7256ca"/>
+    <rect x="9" y="6" width="1" height="1" fill="#9b59d5" fill-opacity="0.501961"/>
+    <rect x="0" y="7" width="1" height="1" fill="#317385"/>
+    <rect x="1" y="7" width="1" height="1" fill="#5a7690"/>
+    <rect x="2" y="7" width="1" height="1" fill="#83799b"/>
+    <rect x="3" y="7" width="1" height="1" fill="#ac7ca6" fill-opacity="0.501961"/>
+    <rect x="4" y="7" width="1" height="1" fill="#d57fb1"/>
+    <rect x="5" y="7" width="1" height="1" fill="#fe82bc"/>
+    <rect x="6" y="7" width="1" height="1" fill="#2785c7"/>
+    <rect x="7" y="7" width="1" height="1" fill="#5088d2"/>
+    <rect x="8" y="7" width="1" height="1" fill="#798bdd" fill-opacity="0.501961"/>
+    <rect x="9" y="7" width="1" height="1" fill="#a28ee8"/>
+  </g>
+</svg>

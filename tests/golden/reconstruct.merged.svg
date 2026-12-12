@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="7" height="5" viewBox="0 0 7 5" version="1.1" data-pixel-mode="merged" data-tolerance="0" shape-rendering="crispEdges">
+  <title>reconstruct.png · 像素矢量</title>
+  <desc>Pixel2SVG 合并块转换：相邻像素的 RGBA 每通道差不超过 0 时合并为矩形；透明像素保持透明。合并会改变逐像素结构，请按需要选用。</desc>
+  <g id="pixels">
+    <rect x="1" y="0" width="1" height="1" fill="#4e1725" fill-opacity="0.164706"/>
+    <rect x="4" y="0" width="1" height="1" fill="#171794" fill-opacity="0.647059"/>
+    <rect x="2" y="0" width="1" height="1" fill="#91174a" fill-opacity="0.32549"/>
+    <rect x="5" y="0" width="1" height="1" fill="#5a17b9" fill-opacity="0.807843"/>
+    <rect x="0" y="1" width="1" height="1" fill="#0b7235" fill-opacity="0.290196"/>
+    <rect x="3" y="1" width="1" height="1" fill="#d472a4" fill-opacity="0.772549"/>
+    <rect x="6" y="1" width="1" height="1" fill="#9d7213" fill-opacity="0.25098"/>
+    <rect x="1" y="1" width="1" height="1" fill="#4e725a" fill-opacity="0.45098"/>
+    <rect x="4" y="1" width="1" height="1" fill="#1772c9" fill-opacity="0.933333"/>
+    <rect x="2" y="2" width="1" height="1" fill="#91cdb4" fill-opacity="0.898039"/>
+    <rect x="5" y="2" width="1" height="1" fill="#5acd23" fill-opacity="0.376471"/>
+    <rect x="0" y="2" width="1" height="1" fill="#0bcd6a" fill-opacity="0.576471"/>
+    <rect x="3" y="2" width="1" height="1" fill="#d4cdd9" fill-opacity="0.054902"/>
+    <rect x="6" y="2" width="1" height="1" fill="#9dcd48" fill-opacity="0.537255"/>
+    <rect x="1" y="3" width="1" height="1" fill="#4e28c4" fill-opacity="0.019608"/>
+    <rect x="4" y="3" width="1" height="1" fill="#172833" fill-opacity="0.501961"/>
+    <rect x="2" y="3" width="1" height="1" fill="#9128e9" fill-opacity="0.180392"/>
+    <rect x="5" y="3" width="1" height="1" fill="#5a2858" fill-opacity="0.662745"/>
+    <rect x="0" y="4" width="1" height="1" fill="#0b83d4" fill-opacity="0.145098"/>
+    <rect x="1" y="4" width="1" height="1" fill="#4e83f9" fill-opacity="0.305882"/>
+    <rect x="3" y="4" width="1" height="1" fill="#d48343" fill-opacity="0.627451"/>
+    <rect x="4" y="4" width="1" height="1" fill="#178368" fill-opacity="0.788235"/>
+    <rect x="6" y="4" width="1" height="1" fill="#9d83b2" fill-opacity="0.105882"/>
+  </g>
+</svg>

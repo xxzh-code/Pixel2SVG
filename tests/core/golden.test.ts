@@ -82,18 +82,29 @@ describe("legacy golden fixtures", () => {
           expect(result.svg).toBe(expectedSvg);
 
           const parsed = parseSvg(result.svg);
-          if (spec.mode === "strict") {
+          if (spec.mode === "strict" || spec.mode === "merged") {
             expect(parsed.rects).toHaveLength(spec.rectCount!);
             expect(parsed.paths).toHaveLength(0);
-          } else {
+          } else if (spec.mode === "compact") {
             expect(parsed.paths).toHaveLength(spec.colorPaths!);
+            expect(parsed.rects).toHaveLength(0);
+          } else {
+            expect(parsed.paths).toHaveLength(spec.rectCount!);
             expect(parsed.rects).toHaveLength(0);
           }
 
-          const processed = spec.processedRgbaBase64
-            ? decodeBase64(spec.processedRgbaBase64)
-            : image.rgba;
-          expect(collectVisiblePixelMismatches(rasterizeSvg(result.svg), processed)).toEqual([]);
+          // 容差 > 0 的 merged/outline 会有意改变像素，无法与源图逐像素相等；
+          // 其正确性由上面的 legacy 逐字节 SVG 比较锁定。
+          const reconstructable =
+            spec.mode === "strict" || spec.mode === "compact" || spec.tolerance === 0;
+          if (reconstructable) {
+            const processed = spec.processedRgbaBase64
+              ? decodeBase64(spec.processedRgbaBase64)
+              : image.rgba;
+            expect(collectVisiblePixelMismatches(rasterizeSvg(result.svg), processed)).toEqual(
+              [],
+            );
+          }
         });
       }
 

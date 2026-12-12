@@ -1,9 +1,10 @@
 import { collectCompactColorGroups } from "../colors";
-import type { BitmapImage } from "../types";
+import { MAX_COMPACT_COLORS } from "../constants";
+import { reportProgress, throwIfCancelled } from "../progress";
 import { toHexColor } from "./color";
 import { buildSvgHeader, SVG_DOCUMENT_FOOTER } from "./document";
 import { formatOpacity } from "./opacity";
-import type { SvgRenderResult } from "./strict";
+import type { SvgRenderContext, SvgRenderResult } from "./types";
 
 /**
  * 紧凑模式：每种 RGBA 颜色生成一条 `<path>`，每个像素是 1×1 子路径。
@@ -12,14 +13,22 @@ import type { SvgRenderResult } from "./strict";
  * 组内位置按扫描顺序排列，因此输出顺序与旧版 `export_svg(mode="compact")` 一致。
  * 颜色超过 `MAX_COMPACT_COLORS` 时由 `collectCompactColorGroups` 抛出
  * `CompactColorLimitError`，不会生成不完整的 SVG。
+ *
+ * 进度总量为 `height + opaqueCount`：分组阶段按行报告，写 path 阶段每 4096
+ * 个子路径或每条 path 结束时报告。
  */
-export function renderCompactSvg(image: BitmapImage, scale: number): SvgRenderResult {
-  const groups = collectCompactColorGroups(image);
-  const lines: string[] = [buildSvgHeader(image, "compact", scale)];
+export function renderCompactSvg(context: SvgRenderContext): SvgRenderResult {
+  const { image, scale, hooks } = context;
+  const groups = collectCompactColorGroups(image, MAX_COMPACT_COLORS, hooks);
+  const lines: string[] = [buildSvgHeader(image, "compact", scale, context.tolerance)];
   const width = image.width;
+  const total = image.height + image.opaqueCount;
   let rectCount = 0;
 
+  throwIfCancelled(hooks);
+
   for (const group of groups) {
+    throwIfCancelled(hooks);
     const color = toHexColor(group.red, group.green, group.blue);
     const opacity =
       group.alpha === 255 ? "" : ` fill-opacity="${formatOpacity(group.alpha)}"`;
@@ -40,6 +49,8 @@ export function renderCompactSvg(image: BitmapImage, scale: number): SvgRenderRe
         chunks.push(chunk);
         chunk = "";
         chunkParts = 0;
+        reportProgress(hooks, image.height + rectCount, total);
+        throwIfCancelled(hooks);
       }
     }
 
@@ -48,6 +59,7 @@ export function renderCompactSvg(image: BitmapImage, scale: number): SvgRenderRe
     }
 
     lines.push(`    <path fill="${color}"${opacity} d="${chunks.join("")}"/>\n`);
+    reportProgress(hooks, image.height + rectCount, total);
   }
 
   lines.push(SVG_DOCUMENT_FOOTER);

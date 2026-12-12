@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="5" height="4" viewBox="0 0 5 4" version="1.1" data-pixel-mode="outline" data-tolerance="0" shape-rendering="crispEdges">
+  <title>merged_solid.png · 像素矢量</title>
+  <desc>Pixel2SVG 轮廓合并转换：相邻像素的 RGBA 每通道差不超过 0 时连通，沿像素边追踪任意正交轮廓（evenodd 填充，含孔洞）；透明像素保持透明。</desc>
+  <g id="pixels">
+    <path fill="#1450a0" fill-rule="evenodd" d="M0 0h5v4h-5z"/>
+  </g>
+</svg>

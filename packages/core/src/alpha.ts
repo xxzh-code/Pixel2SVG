@@ -1,24 +1,26 @@
 import { assertValidBitmap } from "./bitmap";
+import { MAX_ALPHA_THRESHOLD } from "./constants";
 import { InvalidExportOptionsError } from "./errors";
 import type { BitmapImage } from "./types";
 
 /**
- * 把阈值归一化到 0–255（截断小数）。
+ * 把阈值归一化到产品范围 0–254（截断小数）。
  *
- * 旧版 `apply_alpha_threshold` 接受任意数值并 clamp 到 0–255；
- * 这里保留同样的宽松行为，`exportSvg` 的选项校验则限制在 0–254。
+ * 254 是产品允许的最大阈值：alpha=254 视为透明，alpha=255 仍然可见。
+ * legacy `apply_alpha_threshold` 允许 255（会把所有像素变透明），v2 产品
+ * 范围与 `exportSvg` 的选项校验保持一致，不再暴露 255。
  */
 export function normalizeAlphaThreshold(threshold: number): number {
   if (!Number.isFinite(threshold)) {
     throw new InvalidExportOptionsError("Alpha 阈值必须是有限数字。");
   }
-  return Math.max(0, Math.min(255, Math.trunc(threshold)));
+  return Math.max(0, Math.min(MAX_ALPHA_THRESHOLD, Math.trunc(threshold)));
 }
 
 /**
  * 把 alpha ≤ threshold 的像素设为完全透明。
  *
- * 行为对齐旧版 `apply_alpha_threshold`：
+ * 行为对齐旧版 `apply_alpha_threshold`（阈值范围收紧到产品 0–254）：
  * - threshold ≤ 0 时直接返回原对象（alpha=0 本来就不输出）；
  * - 否则复制一份 RGBA，逐个检查 alpha，并重新统计透明/半透明像素；
  * - 尺寸、来源、格式、帧数与裁剪选区信息保持不变。

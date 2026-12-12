@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2" viewBox="0 0 4 2" version="1.1" data-pixel-mode="strict" shape-rendering="crispEdges">
+  <title>fractional_crop.png · 像素矢量</title>
+  <desc>Pixel2SVG 严格逐像素转换：选区 1,1 起，4×2 像素；8 个不透明或半透明像素，每个对应一个 1×1 矢量正方形；透明像素保持透明。</desc>
+  <g id="pixels">
+    <rect x="0" y="0" width="1" height="1" fill="#1e2814" fill-opacity="0.960784"/><rect x="1" y="0" width="1" height="1" fill="#3c281e" fill-opacity="0.921569"/><rect x="2" y="0" width="1" height="1" fill="#5a2828" fill-opacity="0.882353"/><rect x="3" y="0" width="1" height="1" fill="#782832" fill-opacity="0.843137"/>
+    <rect x="0" y="1" width="1" height="1" fill="#1e501e" fill-opacity="0.960784"/><rect x="1" y="1" width="1" height="1" fill="#3c5028" fill-opacity="0.921569"/><rect x="2" y="1" width="1" height="1" fill="#5a5032" fill-opacity="0.882353"/><rect x="3" y="1" width="1" height="1" fill="#78503c" fill-opacity="0.843137"/>
+  </g>
+</svg>

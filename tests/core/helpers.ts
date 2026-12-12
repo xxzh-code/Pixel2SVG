@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { bitmapFromRgba } from "@pixel2svg/core";
-import type { BitmapImage, BitmapRegion } from "@pixel2svg/core";
+import type { BitmapImage, BitmapRegion, PixelMode } from "@pixel2svg/core";
 
 export type Pixel = readonly [red: number, green: number, blue: number, alpha: number];
 
@@ -65,6 +65,7 @@ export interface ParsedRect {
 export interface ParsedPath {
   color: string;
   opacity: string | null;
+  fillRule: string | null;
   d: string;
   positions: Array<{ x: number; y: number }>;
 }
@@ -74,6 +75,7 @@ export interface ParsedSvg {
   height: number;
   viewBox: string;
   mode: string;
+  tolerance: string | null;
   shapeRendering: string;
   rects: ParsedRect[];
   paths: ParsedPath[];
@@ -85,7 +87,7 @@ function rootAttribute(attributes: string, name: string): string | null {
 }
 
 /**
- * 够用的 SVG 解析器：只识别 strict/compact 生成的结构。
+ * 够用的 SVG 解析器：识别 strict/compact/merged/outline 生成的结构。
  * 用正则而不是 DOM，保证测试本身也不依赖浏览器环境。
  */
 export function parseSvg(svg: string): ParsedSvg {
@@ -98,6 +100,7 @@ export function parseSvg(svg: string): ParsedSvg {
   const height = Number(rootAttribute(attributes, "height"));
   const viewBox = rootAttribute(attributes, "viewBox") ?? "";
   const mode = rootAttribute(attributes, "data-pixel-mode") ?? "";
+  const tolerance = rootAttribute(attributes, "data-tolerance");
   const shapeRendering = rootAttribute(attributes, "shape-rendering") ?? "";
 
   const rects: ParsedRect[] = [];
@@ -115,22 +118,30 @@ export function parseSvg(svg: string): ParsedSvg {
   }
 
   const paths: ParsedPath[] = [];
-  const pathPattern = /<path fill="#([0-9a-f]{6})"(?: fill-opacity="([^"]*)")? d="([^"]*)"\/>/g;
+  const pathPattern = /<path\s([^>]*?)\/>/g;
   for (const match of svg.matchAll(pathPattern)) {
-    const d = match[3]!;
+    const pathAttributes = match[1]!;
+    const fill = rootAttribute(pathAttributes, "fill");
+    const d = rootAttribute(pathAttributes, "d");
+    if (fill === null || d === null || !fill.startsWith("#")) {
+      continue;
+    }
+
     const positions: Array<{ x: number; y: number }> = [];
     for (const position of d.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) {
       positions.push({ x: Number(position[1]), y: Number(position[2]) });
     }
+
     paths.push({
-      color: match[1]!,
-      opacity: match[2] ?? null,
+      color: fill.slice(1),
+      opacity: rootAttribute(pathAttributes, "fill-opacity"),
+      fillRule: rootAttribute(pathAttributes, "fill-rule"),
       d,
       positions,
     });
   }
 
-  return { width, height, viewBox, mode, shapeRendering, rects, paths };
+  return { width, height, viewBox, mode, tolerance, shapeRendering, rects, paths };
 }
 
 function opacityToAlpha(opacity: string | null): number {
@@ -156,7 +167,100 @@ function setPixel(
   target[offset + 3] = alpha;
 }
 
-/** 把 strict/compact SVG 重新栅格化为 RGBA，用于像素重建测试。 */
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface VerticalEdge {
+  x: number;
+  y1: number;
+  y2: number;
+}
+
+function parseAxisAlignedSubpaths(d: string): Point[][] {
+  const subpaths: Point[][] = [];
+
+  for (const match of d.matchAll(/M(\d+) (\d+)((?:[hv]-?\d+)*)z/g)) {
+    let x = Number(match[1]);
+    let y = Number(match[2]);
+    const points: Point[] = [{ x, y }];
+
+    for (const command of match[3]!.matchAll(/([hv])(-?\d+)/g)) {
+      const value = Number(command[2]);
+      if (command[1] === "h") {
+        x += value;
+      } else {
+        y += value;
+      }
+      points.push({ x, y });
+    }
+
+    subpaths.push(points);
+  }
+
+  return subpaths;
+}
+
+/** 用 evenodd 规则填充轮廓 path；仅支持本 core 产生的轴向线段。 */
+function fillPathEvenOdd(
+  target: Uint8Array,
+  imageWidth: number,
+  imageHeight: number,
+  d: string,
+  color: string,
+  alpha: number,
+): void {
+  const edges: VerticalEdge[] = [];
+
+  for (const points of parseAxisAlignedSubpaths(d)) {
+    for (let index = 0; index < points.length; index += 1) {
+      const start = points[index]!;
+      const end = points[(index + 1) % points.length]!;
+      if (start.x === end.x && start.y !== end.y) {
+        edges.push({
+          x: start.x,
+          y1: Math.min(start.y, end.y),
+          y2: Math.max(start.y, end.y),
+        });
+      }
+    }
+  }
+
+  if (edges.length === 0) {
+    return;
+  }
+
+  let minY = imageHeight;
+  let maxY = 0;
+  for (const edge of edges) {
+    minY = Math.min(minY, edge.y1);
+    maxY = Math.max(maxY, edge.y2);
+  }
+  minY = Math.max(0, minY);
+  maxY = Math.min(imageHeight, maxY);
+
+  for (let y = minY; y < maxY; y += 1) {
+    const centerY = y + 0.5;
+    const crossings: number[] = [];
+    for (const edge of edges) {
+      if (edge.y1 <= centerY && centerY < edge.y2) {
+        crossings.push(edge.x);
+      }
+    }
+    crossings.sort((first, second) => first - second);
+
+    for (let index = 0; index + 1 < crossings.length; index += 2) {
+      const startX = Math.max(0, crossings[index]!);
+      const endX = Math.min(imageWidth, crossings[index + 1]!);
+      for (let x = startX; x < endX; x += 1) {
+        setPixel(target, imageWidth, imageHeight, x, y, color, alpha);
+      }
+    }
+  }
+}
+
+/** 把 strict/compact/merged/outline SVG 重新栅格化为 RGBA。 */
 export function rasterizeSvg(svg: string): Uint8Array {
   const parsed = parseSvg(svg);
   const [viewX, viewY, viewWidth, viewHeight] = parsed.viewBox.split(/\s+/).map(Number);
@@ -185,8 +289,12 @@ export function rasterizeSvg(svg: string): Uint8Array {
 
   for (const path of parsed.paths) {
     const alpha = opacityToAlpha(path.opacity);
-    for (const position of path.positions) {
-      setPixel(rebuilt, width, height, position.x, position.y, path.color, alpha);
+    if (/^(?:M\d+ \d+h1v1h-1z)+$/.test(path.d)) {
+      for (const position of path.positions) {
+        setPixel(rebuilt, width, height, position.x, position.y, path.color, alpha);
+      }
+    } else {
+      fillPathEvenOdd(rebuilt, width, height, path.d, path.color, alpha);
     }
   }
 
@@ -255,7 +363,7 @@ export interface GoldenRegion {
 
 export interface GoldenExportSpec {
   id: string;
-  mode: "strict" | "compact";
+  mode: PixelMode;
   scale: number;
   tolerance: number;
   alphaThreshold: number;

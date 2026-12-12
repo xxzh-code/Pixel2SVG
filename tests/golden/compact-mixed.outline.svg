@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="9" height="6" viewBox="0 0 9 6" version="1.1" data-pixel-mode="outline" data-tolerance="0" shape-rendering="crispEdges">
+  <title>compact.png · 像素矢量</title>
+  <desc>Pixel2SVG 轮廓合并转换：相邻像素的 RGBA 每通道差不超过 0 时连通，沿像素边追踪任意正交轮廓（evenodd 填充，含孔洞）；透明像素保持透明。</desc>
+  <g id="pixels">
+    <path fill="#4e130d" fill-rule="evenodd" fill-opacity="0.14902" d="M1 0h1v1h-1z"/>
+    <path fill="#95131a" fill-rule="evenodd" fill-opacity="0.294118" d="M2 0h1v1h-1z"/>
+    <path fill="#dc1327" fill-rule="evenodd" fill-opacity="0.439216" d="M3 0h1v1h-1z"/>
+    <path fill="#231334" fill-rule="evenodd" fill-opacity="0.584314" d="M4 0h1v1h-1z"/>
+    <path fill="#6a1341" fill-rule="evenodd" fill-opacity="0.729412" d="M5 0h1v1h-1z"/>
+    <path fill="#b1134e" fill-rule="evenodd" fill-opacity="0.87451" d="M6 0h1v1h-1z"/>
+    <path fill="#f8135b" fill-rule="evenodd" fill-opacity="0.015686" d="M7 0h1v1h-1z"/>
+    <path fill="#3f1368" fill-rule="evenodd" fill-opacity="0.160784" d="M8 0h1v1h-1z"/>
+    <path fill="#07481d" fill-rule="evenodd" fill-opacity="0.243137" d="M0 1h1v1h-1z"/>
+    <path fill="#4e482a" fill-rule="evenodd" fill-opacity="0.388235" d="M1 1h1v1h-1z"/>
+    <path fill="#954837" fill-rule="evenodd" fill-opacity="0.533333" d="M2 1h1v1h-1z"/>
+    <path fill="#dc4844" fill-rule="evenodd" fill-opacity="0.678431" d="M3 1h1v1h-1z"/>
+    <path fill="#234851" fill-rule="evenodd" fill-opacity="0.823529" d="M4 1h1v1h-1z"/>
+    <path fill="#6a485e" fill-rule="evenodd" fill-opacity="0.968627" d="M5 1h1v1h-1z"/>
+    <path fill="#b1486b" fill-rule="evenodd" fill-opacity="0.109804" d="M6 1h1v1h-1z"/>
+    <path fill="#3f4885" fill-rule="evenodd" fill-opacity="0.4" d="M8 1h1v1h-1z"/>
+    <path fill="#077d3a" fill-rule="evenodd" fill-opacity="0.482353" d="M0 2h1v1h-1z"/>
+    <path fill="#4e7d47" fill-rule="evenodd" fill-opacity="0.627451" d="M1 2h1v1h-1z"/>
+    <path fill="#957d54" fill-rule="evenodd" fill-opacity="0.772549" d="M2 2h1v1h-1z"/>
+    <path fill="#237d6e" fill-rule="evenodd" fill-opacity="0.058824" d="M4 2h1v1h-1z"/>
+    <path fill="#6a7d7b" fill-rule="evenodd" fill-opacity="0.203922" d="M5 2h1v1h-1z"/>
+    <path fill="#b17d88" fill-rule="evenodd" fill-opacity="0.34902" d="M6 2h1v1h-1z"/>
+    <path fill="#f87d95" fill-rule="evenodd" fill-opacity="0.494118" d="M7 2h1v1h-1z"/>
+    <path fill="#3f7da2" fill-rule="evenodd" fill-opacity="0.639216" d="M8 2h1v1h-1z"/>
+    <path fill="#07b257" fill-rule="evenodd" fill-opacity="0.721569" d="M0 3h1v1h-1z"/>
+    <path fill="#4eb264" fill-rule="evenodd" fill-opacity="0.866667" d="M1 3h1v1h-1z"/>
+    <path fill="#95b271" fill-rule="evenodd" fill-opacity="0.007843" d="M2 3h1v1h-1z"/>
+    <path fill="#dcb27e" fill-rule="evenodd" fill-opacity="0.152941" d="M3 3h1v1h-1z"/>
+    <path fill="#23b28b" fill-rule="evenodd" fill-opacity="0.298039" d="M4 3h1v1h-1z"/>
+    <path fill="#6ab298" fill-rule="evenodd" fill-opacity="0.443137" d="M5 3h1v1h-1z"/>
+    <path fill="#b1b2a5" fill-rule="evenodd" fill-opacity="0.588235" d="M6 3h1v1h-1z"/>
+    <path fill="#f8b2b2" fill-rule="evenodd" fill-opacity="0.733333" d="M7 3h1v1h-1z"/>
+    <path fill="#3fb2bf" fill-rule="evenodd" fill-opacity="0.878431" d="M8 3h1v1h-1z"/>
+    <path fill="#07e774" fill-rule="evenodd" fill-opacity="0.960784" d="M0 4h1v1h-1z"/>
+    <path fill="#4ee781" fill-rule="evenodd" fill-opacity="0.101961" d="M1 4h1v1h-1z"/>
+    <path fill="#95e78e" fill-rule="evenodd" fill-opacity="0.247059" d="M2 4h1v1h-1z"/>
+    <path fill="#dce79b" fill-rule="evenodd" fill-opacity="0.392157" d="M3 4h1v1h-1z"/>
+    <path fill="#23e7a8" fill-rule="evenodd" fill-opacity="0.537255" d="M4 4h1v1h-1z"/>
+    <path fill="#6ae7b5" fill-rule="evenodd" fill-opacity="0.682353" d="M5 4h1v1h-1z"/>
+    <path fill="#f8e7cf" fill-rule="evenodd" fill-opacity="0.972549" d="M7 4h1v1h-1z"/>
+    <path fill="#3fe7dc" fill-rule="evenodd" fill-opacity="0.113725" d="M8 4h1v1h-1z"/>
+    <path fill="#071c91" fill-rule="evenodd" fill-opacity="0.196078" d="M0 5h1v1h-1z"/>
+    <path fill="#4e1c9e" fill-rule="evenodd" fill-opacity="0.341176" d="M1 5h1v1h-1z"/>
+    <path fill="#dc1cb8" fill-rule="evenodd" fill-opacity="0.631373" d="M3 5h1v1h-1z"/>
+    <path fill="#231cc5" fill-rule="evenodd" fill-opacity="0.776471" d="M4 5h1v1h-1z"/>
+    <path fill="#6a1cd2" fill-rule="evenodd" fill-opacity="0.921569" d="M5 5h1v1h-1z"/>
+    <path fill="#b11cdf" fill-rule="evenodd" fill-opacity="0.062745" d="M6 5h1v1h-1z"/>
+    <path fill="#f81cec" fill-rule="evenodd" fill-opacity="0.207843" d="M7 5h1v1h-1z"/>
+    <path fill="#3f1cf9" fill-rule="evenodd" fill-opacity="0.352941" d="M8 5h1v1h-1z"/>
+  </g>
+</svg>
