@@ -17,15 +17,16 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, font as tkfont, messagebox, ttk
 from typing import Optional
 
 import pixel2svg_core as core
 
 APP_TITLE = "Pixel2SVG · 像素矢量工坊"
-APP_VERSION = "1.4"
+APP_VERSION = "1.5"
 
 # 色彩系统：暖纸色 + 墨绿 + 珊瑚色
 BG = "#F3F0E8"
@@ -166,6 +167,828 @@ def is_descendant(widget, ancestor) -> bool:
     return False
 
 
+def mix_color(first: str, second: str, amount: float) -> str:
+    amount = max(0.0, min(1.0, amount))
+    first = first.lstrip("#")
+    second = second.lstrip("#")
+    values = []
+    for index in (0, 2, 4):
+        a = int(first[index:index + 2], 16)
+        b = int(second[index:index + 2], 16)
+        values.append(round(a + (b - a) * amount))
+    return "#" + "".join(f"{value:02x}" for value in values)
+
+
+def ease_out_cubic(value: float) -> float:
+    value = max(0.0, min(1.0, value))
+    return 1.0 - (1.0 - value) ** 3
+
+
+class P2SScrollbar(tk.Canvas):
+    """扁平、无圆角的滚动条，支持纵向和横向。"""
+
+    def __init__(
+        self,
+        parent,
+        orient: str = "vertical",
+        command=None,
+        bg: str = BG,
+    ):
+        self.orient = orient
+        if orient == "vertical":
+            super().__init__(
+                parent,
+                width=px(12),
+                height=1,
+                bg=bg,
+                highlightthickness=0,
+                bd=0,
+                cursor="sb_v_double_arrow",
+            )
+        else:
+            super().__init__(
+                parent,
+                width=1,
+                height=px(12),
+                bg=bg,
+                highlightthickness=0,
+                bd=0,
+                cursor="sb_h_double_arrow",
+            )
+        self._command = command
+        self._first = 0.0
+        self._last = 1.0
+        self._hover = False
+        self._dragging = False
+        self._drag_offset = 0.0
+        self.bind("<Configure>", lambda _event: self._redraw())
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<ButtonPress-1>", self._on_press)
+        self.bind("<B1-Motion>", self._on_motion)
+        self.bind("<ButtonRelease-1>", self._on_release)
+
+    def set(self, first, last) -> None:
+        self._first = max(0.0, min(1.0, float(first)))
+        self._last = max(self._first, min(1.0, float(last)))
+        self._redraw()
+
+    def _on_enter(self, _event=None) -> None:
+        self._hover = True
+        self._redraw()
+
+    def _on_leave(self, _event=None) -> None:
+        self._hover = False
+        self._redraw()
+
+    def _length(self) -> int:
+        return max(
+            1,
+            self.winfo_height()
+            if self.orient == "vertical"
+            else self.winfo_width(),
+        )
+
+    def _thumb(self) -> tuple[float, float]:
+        length = self._length()
+        visible = max(0.03, self._last - self._first)
+        size = max(px(24), visible * length)
+        start = self._first * length
+        start = min(start, length - size)
+        return max(0.0, start), size
+
+    def _coord(self, event) -> float:
+        return event.y if self.orient == "vertical" else event.x
+
+    def _redraw(self) -> None:
+        self.delete("all")
+        length = self._length()
+        start, size = self._thumb()
+        if self.orient == "vertical":
+            x0 = px(4)
+            x1 = self.winfo_width() - px(4)
+            self.create_line(
+                (x0 + x1) / 2,
+                0,
+                (x0 + x1) / 2,
+                length,
+                fill="#DDD7CA",
+                width=1,
+            )
+            color = ACCENT_SOFT if self._hover else "#D2CABC"
+            self.create_rectangle(
+                x0,
+                start,
+                x1,
+                start + size,
+                fill=color,
+                outline="#BFB6A5" if not self._hover else ACCENT_LINE,
+            )
+        else:
+            y0 = px(4)
+            y1 = self.winfo_height() - px(4)
+            self.create_line(
+                0,
+                (y0 + y1) / 2,
+                length,
+                (y0 + y1) / 2,
+                fill="#DDD7CA",
+                width=1,
+            )
+            color = ACCENT_SOFT if self._hover else "#D2CABC"
+            self.create_rectangle(
+                start,
+                y0,
+                start + size,
+                y1,
+                fill=color,
+                outline="#BFB6A5" if not self._hover else ACCENT_LINE,
+            )
+
+    def _on_press(self, event) -> None:
+        length = self._length()
+        start, size = self._thumb()
+        coord = self._coord(event)
+        if start <= coord <= start + size:
+            self._drag_offset = coord - start
+        else:
+            self._drag_offset = size / 2
+            first = max(0.0, min(1.0, (coord - self._drag_offset) / length))
+            if self._command is not None:
+                self._command("moveto", first)
+        self._dragging = True
+
+    def _on_motion(self, event) -> None:
+        if not self._dragging:
+            return
+        length = self._length()
+        first = (self._coord(event) - self._drag_offset) / length
+        first = max(0.0, min(1.0, first))
+        if self._command is not None:
+            self._command("moveto", first)
+
+    def _on_release(self, _event=None) -> None:
+        self._dragging = False
+
+
+class P2SSlider(tk.Canvas):
+    """扁平横向滑杆，替代原生 tk.Scale。"""
+
+    def __init__(
+        self,
+        parent,
+        from_: int,
+        to: int,
+        variable: tk.IntVar,
+        command=None,
+        bg: str = PANEL,
+        height: int = px(30),
+    ):
+        super().__init__(
+            parent,
+            bg=bg,
+            height=height,
+            highlightthickness=1,
+            highlightbackground=BORDER,
+            highlightcolor=ACCENT,
+            bd=0,
+            cursor="hand2",
+            takefocus=1,
+        )
+        self._min = from_
+        self._max = to
+        self._variable = variable
+        self._command = command
+        self._value = self._read()
+        self._syncing = False
+        self._variable.trace_add("write", self._sync_from_variable)
+        self.bind("<Configure>", lambda _event: self._redraw())
+        self.bind("<ButtonPress-1>", self._on_press)
+        self.bind("<B1-Motion>", self._on_motion)
+        self.bind("<ButtonRelease-1>", lambda _event: self.focus_set())
+        self.bind("<Left>", lambda _event: self._nudge(-1))
+        self.bind("<Right>", lambda _event: self._nudge(1))
+        self.bind("<Home>", lambda _event: self._set_value(self._min))
+        self.bind("<End>", lambda _event: self._set_value(self._max))
+
+    def _read(self) -> int:
+        try:
+            value = int(self._variable.get())
+        except (TypeError, ValueError):
+            value = self._min
+        return max(self._min, min(self._max, value))
+
+    def get(self) -> int:
+        return self._value
+
+    def _sync_from_variable(self, *_args) -> None:
+        if self._syncing:
+            return
+        value = self._read()
+        if value != self._value:
+            self._value = value
+            self._redraw()
+
+    def set(self, value) -> None:
+        value = max(self._min, min(self._max, int(value)))
+        self._value = value
+        self._syncing = True
+        try:
+            self._variable.set(value)
+        finally:
+            self._syncing = False
+        self._redraw()
+
+    def _track_x(self) -> tuple[float, float, float]:
+        width = max(1, self.winfo_width())
+        height = max(1, self.winfo_height())
+        return px(3), width - px(3), height / 2
+
+    def _redraw(self) -> None:
+        self.delete("all")
+        if self.winfo_width() <= 1:
+            return
+        left, right, center = self._track_x()
+        ratio = (
+            (self._value - self._min) / (self._max - self._min)
+            if self._max > self._min
+            else 0.0
+        )
+        knob_x = left + ratio * (right - left)
+        self.create_line(
+            left,
+            center,
+            right,
+            center,
+            fill="#E4DFD3",
+            width=px(4),
+        )
+        self.create_line(
+            left,
+            center,
+            knob_x,
+            center,
+            fill=ACCENT,
+            width=px(4),
+        )
+        self.create_rectangle(
+            knob_x - px(5),
+            center - px(9),
+            knob_x + px(5),
+            center + px(9),
+            fill=PANEL,
+            outline=ACCENT,
+            width=2,
+        )
+        for index in range(5):
+            tick_x = left + (right - left) * index / 4
+            self.create_line(
+                tick_x,
+                center + px(7),
+                tick_x,
+                center + px(10),
+                fill="#C8C0B0",
+                width=1,
+            )
+
+    def _set_value(self, value, notify: bool = True) -> None:
+        value = max(self._min, min(self._max, int(round(value))))
+        self._value = value
+        self._syncing = True
+        try:
+            self._variable.set(value)
+        finally:
+            self._syncing = False
+        self._redraw()
+        if notify and self._command is not None:
+            self._command(value)
+
+    def _value_from_x(self, x: float) -> float:
+        left, right, _center = self._track_x()
+        if right <= left:
+            return self._min
+        ratio = max(0.0, min(1.0, (x - left) / (right - left)))
+        return self._min + ratio * (self._max - self._min)
+
+    def _on_press(self, event) -> None:
+        self.focus_set()
+        self._set_value(self._value_from_x(event.x))
+
+    def _on_motion(self, event) -> None:
+        self._set_value(self._value_from_x(event.x))
+
+    def _nudge(self, delta: int) -> None:
+        self._set_value(self._value + delta)
+
+
+class P2SSpinbox(tk.Frame):
+    """自绘步进按钮 + 扁平输入框。"""
+
+    def __init__(
+        self,
+        parent,
+        variable,
+        from_: int,
+        to: int,
+        width: int = 4,
+        command=None,
+        bg: str = PANEL_SOFT,
+    ):
+        super().__init__(
+            parent,
+            bg=BORDER,
+            padx=1,
+            pady=1,
+        )
+        self._variable = variable
+        self._min = from_
+        self._max = to
+        self._command = command
+        self._hover = -1
+        self.entry = tk.Entry(
+            self,
+            textvariable=variable,
+            width=width,
+            font=(FONT_MONO, 10),
+            bg=bg,
+            fg=INK,
+            relief="flat",
+            bd=0,
+            highlightthickness=0,
+            justify="center",
+            insertbackground=INK,
+        )
+        self.entry.pack(side="left", fill="both", expand=True)
+        self.step = tk.Canvas(
+            self,
+            width=px(22),
+            height=px(28),
+            bg=bg,
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2",
+        )
+        self.step.pack(side="right", fill="y")
+        self.entry.bind("<FocusIn>", lambda _event: self.configure(bg=ACCENT))
+        self.entry.bind("<FocusOut>", self._on_focus_out)
+        self.entry.bind("<Return>", self._commit)
+        self.entry.bind("<Up>", lambda _event: self._step(1))
+        self.entry.bind("<Down>", lambda _event: self._step(-1))
+        self.step.bind("<Button-1>", self._on_step_click)
+        self.step.bind("<Motion>", self._on_step_motion)
+        self.step.bind("<Leave>", lambda _event: self._set_hover(-1))
+        self.step.bind("<Configure>", lambda _event: self._draw_step())
+        self._draw_step()
+
+    def _read(self) -> int:
+        try:
+            value = int(float(self._variable.get()))
+        except (TypeError, ValueError):
+            value = self._min
+        return max(self._min, min(self._max, value))
+
+    def _write(self, value: int) -> None:
+        value = max(self._min, min(self._max, int(value)))
+        try:
+            self._variable.set(value)
+        except tk.TclError:
+            self._variable.set(str(value))
+
+    def _notify(self) -> None:
+        if self._command is not None:
+            self._command()
+
+    def _step(self, delta: int) -> str:
+        self._write(self._read() + delta)
+        self._notify()
+        return "break"
+
+    def _commit(self, _event=None) -> str:
+        self._write(self._read())
+        self._notify()
+        self.configure(bg=BORDER)
+        return "break"
+
+    def _on_focus_out(self, _event=None) -> None:
+        self._commit()
+
+    def _on_step_click(self, event) -> None:
+        half = self.step.winfo_height() / 2
+        self._write(self._read() + (1 if event.y < half else -1))
+        self._notify()
+
+    def _set_hover(self, value: int) -> None:
+        if self._hover != value:
+            self._hover = value
+            self._draw_step()
+
+    def _on_step_motion(self, event) -> None:
+        half = self.step.winfo_height() / 2
+        self._set_hover(0 if event.y < half else 1)
+
+    def _draw_step(self) -> None:
+        canvas = self.step
+        canvas.delete("all")
+        width = max(1, canvas.winfo_width())
+        height = max(1, canvas.winfo_height())
+        half = height / 2
+        if self._hover >= 0:
+            canvas.create_rectangle(
+                0,
+                0 if self._hover == 0 else half,
+                width,
+                half if self._hover == 0 else height,
+                fill="#E9E4D8",
+                outline="",
+            )
+        canvas.create_line(0, half, width, half, fill=BORDER, width=1)
+        cx = width / 2
+        for index, color in ((0, MUTED), (1, MUTED)):
+            cy = half / 2 if index == 0 else half + half / 2
+            direction = 1 if index == 0 else -1
+            canvas.create_line(
+                cx - px(3),
+                cy + direction * px(2),
+                cx,
+                cy - direction * px(2),
+                cx + px(3),
+                cy + direction * px(2),
+                fill=color,
+                width=1,
+            )
+
+
+class P2SModeSelector(tk.Canvas):
+    """四段式输出结构选择器，切换时做缓动 crossfade。"""
+
+    def __init__(
+        self,
+        parent,
+        variable: tk.StringVar,
+        options: list[tuple[str, str]],
+        command,
+        width: int = px(232),
+    ):
+        super().__init__(
+            parent,
+            width=width,
+            height=px(30),
+            bg=PANEL_SOFT,
+            highlightthickness=1,
+            highlightbackground=BORDER,
+            highlightcolor=ACCENT,
+            bd=0,
+            cursor="hand2",
+            takefocus=1,
+        )
+        self._variable = variable
+        self._mode_options = options
+        self._command = command
+        self._selected = variable.get()
+        self._from = self._selected
+        self._to = self._selected
+        self._job = None
+        self._font = tkfont.Font(family=FONT_UI, size=9)
+        self._font_bold = tkfont.Font(
+            family=FONT_UI, size=9, weight="bold"
+        )
+        self.bind("<Configure>", lambda _event: self._draw(1.0))
+        self.bind("<Button-1>", self._on_click)
+        self.bind("<Left>", lambda _event: self._move(-1))
+        self.bind("<Right>", lambda _event: self._move(1))
+        self._draw(1.0)
+
+    def _segment_width(self) -> float:
+        return max(1, self.winfo_width()) / max(1, len(self._mode_options))
+
+    def set(self, value: str, animate: bool = True) -> None:
+        if value not in {item[0] for item in self._mode_options}:
+            return
+        if value == self._selected and self._job is None:
+            return
+        if self._job is not None:
+            try:
+                self.after_cancel(self._job)
+            except tk.TclError:
+                pass
+            self._job = None
+        self._from = self._selected
+        self._to = value
+        self._selected = value
+        if not animate:
+            self._from = value
+            self._draw(1.0)
+            return
+        self._start = time.perf_counter()
+        self._tick()
+
+    def _tick(self) -> None:
+        duration = 0.16
+        progress = min(1.0, (time.perf_counter() - self._start) / duration)
+        self._draw(ease_out_cubic(progress))
+        if progress < 1.0:
+            self._job = self.after(16, self._tick)
+        else:
+            self._job = None
+            self._from = self._to
+
+    def _draw(self, progress: float) -> None:
+        self.delete("all")
+        width = max(1, self.winfo_width())
+        height = max(1, self.winfo_height())
+        segment = width / max(1, len(self._mode_options))
+        for index, (value, label) in enumerate(self._mode_options):
+            x0 = index * segment
+            x1 = (index + 1) * segment
+            selected = value == self._to
+            previous = value == self._from
+            bg = PANEL_SOFT
+            fg = "#53625C"
+            if selected and previous:
+                bg = ACCENT_SOFT
+                fg = INK
+            elif selected:
+                bg = mix_color(PANEL_SOFT, ACCENT_SOFT, progress)
+                fg = mix_color("#53625C", INK, progress)
+            elif previous:
+                bg = mix_color(ACCENT_SOFT, PANEL_SOFT, progress)
+                fg = mix_color(INK, "#53625C", progress)
+            self.create_rectangle(
+                x0 + px(2),
+                px(1),
+                x1 - px(2),
+                height - px(1),
+                fill=bg,
+                outline="",
+            )
+            if index:
+                self.create_line(
+                    x0,
+                    px(4),
+                    x0,
+                    height - px(4),
+                    fill="#BDB4A4",
+                    width=1,
+                )
+            font = self._font_bold if selected else self._font
+            self.create_text(
+                (x0 + x1) / 2,
+                height / 2,
+                text=label,
+                fill=fg,
+                font=font,
+            )
+
+    def _on_click(self, event) -> None:
+        index = int(event.x / self._segment_width())
+        index = max(0, min(len(self._mode_options) - 1, index))
+        value = self._mode_options[index][0]
+        self.focus_set()
+        if value == self._variable.get():
+            return
+        self._variable.set(value)
+        self._command()
+
+    def _move(self, delta: int) -> None:
+        values = [item[0] for item in self._mode_options]
+        try:
+            index = values.index(self._variable.get())
+        except ValueError:
+            index = 0
+        index = max(0, min(len(values) - 1, index + delta))
+        if values[index] != self._variable.get():
+            self._variable.set(values[index])
+            self._command()
+
+
+class P2SMenu(tk.Toplevel):
+    """自绘弹出菜单，用于最近文件等操作项。"""
+
+    def __init__(
+        self,
+        parent,
+        items: list[dict],
+        x: int,
+        y: int,
+        width: int = px(270),
+        on_close=None,
+    ):
+        super().__init__(parent)
+        self._parent = parent
+        self._on_close = on_close
+        self.overrideredirect(True)
+        self.transient(parent)
+        self.attributes("-topmost", True)
+        self.configure(bg=BORDER)
+        outer = tk.Frame(self, bg=BORDER)
+        outer.pack(fill="both", expand=True)
+        inner = tk.Frame(outer, bg=PANEL)
+        inner.pack(fill="both", expand=True, padx=1, pady=1)
+        self._rows: list[tuple[tk.Widget, list[tk.Widget]]] = []
+        for item in items:
+            if item.get("kind") == "separator":
+                tk.Frame(inner, bg=BORDER, height=1).pack(
+                    fill="x", padx=px(8), pady=px(5)
+                )
+                continue
+            row = tk.Frame(inner, bg=PANEL)
+            row.pack(fill="x")
+            labels = []
+            name = tk.Label(
+                row,
+                text=item.get("label", ""),
+                bg=PANEL,
+                fg=INK if not item.get("disabled") else MUTED_LIGHT,
+                font=(FONT_UI, 10),
+                anchor="w",
+                padx=px(12),
+                pady=px(6),
+            )
+            name.pack(fill="x")
+            labels.append(name)
+            detail = item.get("detail")
+            if detail:
+                sub = tk.Label(
+                    row,
+                    text=shorten_middle(str(detail), 38),
+                    bg=PANEL,
+                    fg=MUTED_LIGHT,
+                    font=(FONT_MONO, 8),
+                    anchor="w",
+                    padx=px(12),
+                )
+                sub.pack(fill="x", pady=(0, px(5)))
+                labels.append(sub)
+            if item.get("disabled"):
+                row.configure(cursor="")
+            else:
+                row.configure(cursor="hand2")
+                for widget in [row, *labels]:
+                    widget.bind(
+                        "<Enter>",
+                        lambda _event, r=row, ls=labels: self._hover(
+                            r, ls, True
+                        ),
+                    )
+                    widget.bind(
+                        "<Leave>",
+                        lambda _event, r=row, ls=labels: self._hover(
+                            r, ls, False
+                        ),
+                    )
+                    widget.bind(
+                        "<Button-1>",
+                        lambda _event, callback=item.get("command"): (
+                            self._run(callback)
+                        ),
+                    )
+            self._rows.append((row, labels))
+        self.update_idletasks()
+        height = max(px(38), self.winfo_reqheight())
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        x = max(0, min(x, screen_width - width))
+        if y + height > screen_height - px(12):
+            y = max(0, y - height - px(18))
+        self.geometry(f"{width}x{height}+{x}+{y}")
+        self.bind("<Escape>", lambda _event: self.close())
+        self._outside_id = parent.bind(
+            "<Button-1>", self._on_outside, add="+"
+        )
+        self.after(10, self._focus)
+
+    def _focus(self) -> None:
+        try:
+            self.focus_force()
+        except tk.TclError:
+            pass
+
+    def _hover(self, row, labels, active: bool) -> None:
+        color = "#F0F5F2" if active else PANEL
+        row.configure(bg=color)
+        for label in labels:
+            label.configure(bg=color)
+
+    def _run(self, callback) -> None:
+        self.close()
+        if callback is not None:
+            callback()
+
+    def _on_outside(self, event) -> None:
+        if not is_descendant(event.widget, self):
+            self.close()
+
+    def close(self) -> None:
+        if getattr(self, "_closed", False):
+            return
+        self._closed = True
+        try:
+            self._parent.unbind("<Button-1>", self._outside_id)
+        except tk.TclError:
+            pass
+        if self._on_close is not None:
+            self._on_close()
+        try:
+            self.destroy()
+        except tk.TclError:
+            pass
+
+
+class WindowControls(tk.Canvas):
+    """自绘最小化 / 最大化 / 关闭按钮。"""
+
+    def __init__(self, parent, on_minimize, on_maximize, on_close):
+        super().__init__(
+            parent,
+            width=px(114),
+            height=px(30),
+            bg=INK,
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2",
+        )
+        self._commands = [on_minimize, on_maximize, on_close]
+        self._hover = -1
+        self._maximized = False
+        self.bind("<Configure>", lambda _event: self._draw())
+        self.bind("<Motion>", self._on_motion)
+        self.bind("<Leave>", lambda _event: self._set_hover(-1))
+        self.bind("<Button-1>", self._on_click)
+        self._draw()
+
+    def set_maximized(self, value: bool) -> None:
+        self._maximized = bool(value)
+        self._draw()
+
+    def _cell_width(self) -> float:
+        return max(1, self.winfo_width()) / 3
+
+    def _on_motion(self, event) -> None:
+        self._set_hover(
+            max(0, min(2, int(event.x / self._cell_width())))
+        )
+
+    def _set_hover(self, value: int) -> None:
+        if self._hover != value:
+            self._hover = value
+            self._draw()
+
+    def _draw(self) -> None:
+        self.delete("all")
+        width = max(1, self.winfo_width())
+        height = max(1, self.winfo_height())
+        cell = width / 3
+        for index in range(3):
+            x0 = index * cell
+            if self._hover == index:
+                fill = CORAL_DARK if index == 2 else "#2C3D37"
+                self.create_rectangle(
+                    x0, 0, x0 + cell, height, fill=fill, outline=""
+                )
+            cx = x0 + cell / 2
+            cy = height / 2
+            color = "#D7E2DD"
+            if index == 0:
+                self.create_line(
+                    cx - px(6), cy, cx + px(6), cy,
+                    fill=color, width=1
+                )
+            elif index == 1:
+                if self._maximized:
+                    self.create_rectangle(
+                        cx - px(5), cy - px(6),
+                        cx + px(6), cy + px(5),
+                        outline=color,
+                    )
+                    self.create_rectangle(
+                        cx - px(7), cy - px(4),
+                        cx + px(4), cy + px(7),
+                        outline=color,
+                    )
+                else:
+                    self.create_rectangle(
+                        cx - px(6), cy - px(6),
+                        cx + px(6), cy + px(6),
+                        outline=color,
+                    )
+            else:
+                self.create_line(
+                    cx - px(5), cy - px(5),
+                    cx + px(5), cy + px(5),
+                    fill=color, width=1
+                )
+                self.create_line(
+                    cx - px(5), cy + px(5),
+                    cx + px(5), cy - px(5),
+                    fill=color, width=1
+                )
+
+    def _on_click(self, event) -> None:
+        index = max(0, min(2, int(event.x / self._cell_width())))
+        self._commands[index]()
+
+
+
 class ScrollFrame(tk.Frame):
     """带自动隐藏滚动条的左栏容器。"""
 
@@ -179,11 +1002,11 @@ class ScrollFrame(tk.Frame):
         self.window = self.canvas.create_window(
             (0, 0), window=self.inner, anchor="nw"
         )
-        self.scrollbar = ttk.Scrollbar(
+        self.scrollbar = P2SScrollbar(
             self,
             orient="vertical",
             command=self.canvas.yview,
-            style="P2S.Vertical.TScrollbar",
+            bg=bg,
         )
         self.canvas.pack(side="left", fill="both", expand=True)
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
@@ -376,7 +1199,9 @@ class Pixel2SVGApp:
         self.root.title(APP_TITLE)
         self.root.configure(bg=BG)
         try:
-            self.root.tk.call("tk", "scaling", SYSTEM_DPI / 72.0)
+            self.root.tk.call(
+                "tk", "scaling", SYSTEM_DPI / 72.0 * 1.10
+            )
         except tk.TclError:
             pass
         self._app_icon = make_app_icon()
@@ -384,6 +1209,15 @@ class Pixel2SVGApp:
             self.root.iconphoto(True, self._app_icon)
         except tk.TclError:
             pass
+        self.root.overrideredirect(True)
+        self._maximized = False
+        self._restore_geometry = ""
+        self._resize_grips: list[tk.Widget] = []
+        self._resize_placements: list[tuple[tk.Widget, dict]] = []
+        self._min_window_size = (px(1080), px(760))
+        self._title_drag_origin = None
+        self._resize_edge = None
+        self._resize_origin = None
 
         self._settings = load_settings()
         self.image: Optional[core.BitmapImage] = None
@@ -426,6 +1260,7 @@ class Pixel2SVGApp:
         self._drop_hwnd = None
         self._old_wndproc = None
         self._drop_wndproc = None
+        self._recent_menu = None
         settings_last_dir = self._settings.get("last_dir")
         self.last_dir = (
             Path(settings_last_dir)
@@ -541,46 +1376,23 @@ class Pixel2SVGApp:
             darkcolor=ACCENT,
             thickness=px(9),
         )
-        style.configure(
-            "P2S.Vertical.TScrollbar",
-            background="#D8D2C4",
-            troughcolor=BG,
-            bordercolor=BG,
-            arrowcolor=MUTED,
-            lightcolor="#D8D2C4",
-            darkcolor="#D8D2C4",
-            arrowsize=px(12),
-        )
-        style.configure(
-            "P2S.TSpinbox",
-            fieldbackground=PANEL_SOFT,
-            background=PANEL_SOFT,
-            foreground=INK,
-            bordercolor=BORDER,
-            lightcolor=BORDER,
-            darkcolor=BORDER,
-            arrowcolor=MUTED,
-            padding=px(3),
-        )
-
     def _build_window(self) -> None:
-        screen_w = self.root.winfo_screenwidth()
-        screen_h = self.root.winfo_screenheight()
-        width = min(px(1280), max(px(960), screen_w - px(48)))
-        height = min(px(940), max(px(700), screen_h - px(90)))
-        x = max(0, (screen_w - width) // 2)
-        y = max(0, (screen_h - height) // 2 - px(12))
+        work_x, work_y, work_w, work_h = self._work_area()
+        width = min(px(1320), max(px(980), work_w - px(48)))
+        height = min(px(1020), max(px(720), work_h - px(2)))
+        x = work_x + max(0, (work_w - width) // 2)
+        y = work_y + max(0, (work_h - height) // 2)
         self.root.geometry(f"{width}x{height}+{x}+{y}")
-        self.root.minsize(
-            min(px(1080), screen_w - px(32)),
-            min(px(740), screen_h - px(48)),
-        )
+        min_width = min(px(1080), work_w - px(32))
+        min_height = min(px(760), work_h - px(48))
+        self._min_window_size = (min_width, min_height)
+        self.root.minsize(min_width, min_height)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
         self._build_header()
         body = tk.Frame(self.root, bg=BG)
         body.pack(fill="both", expand=True, padx=px(22), pady=(px(16), px(8)))
-        self.sidebar = ScrollFrame(body, bg=BG, width=px(368))
+        self.sidebar = ScrollFrame(body, bg=BG, width=px(404))
         self.sidebar.pack(side="left", fill="y")
         self.preview_area = tk.Frame(body, bg=BG)
         self.preview_area.pack(
@@ -589,13 +1401,15 @@ class Pixel2SVGApp:
         self._build_sidebar(self.sidebar.inner)
         self._build_preview(self.preview_area)
         self._build_footer()
+        self.root.after(120, self._setup_custom_window)
 
     def _build_header(self) -> None:
-        header = tk.Frame(self.root, bg=INK, height=px(84))
+        header = tk.Frame(self.root, bg=INK, height=px(94))
         header.pack(fill="x")
         header.pack_propagate(False)
         inner = tk.Frame(header, bg=INK)
-        inner.pack(fill="both", expand=True, padx=px(24), pady=px(14))
+        inner.pack(fill="both", expand=True, padx=px(24), pady=px(16))
+        self._titlebar_header = header
 
         logo = tk.Canvas(
             inner,
@@ -631,20 +1445,31 @@ class Pixel2SVGApp:
 
         titles = tk.Frame(inner, bg=INK)
         titles.pack(side="left", padx=(px(12), 0))
-        tk.Label(
+        title_label = tk.Label(
             titles,
             text="Pixel2SVG",
             bg=INK,
             fg="#F8F4EC",
-            font=(FONT_MONO, 19, "bold"),
-        ).pack(anchor="w")
-        tk.Label(
+            font=(FONT_MONO, 20, "bold"),
+        )
+        title_label.pack(anchor="w")
+        subtitle_label = tk.Label(
             titles,
             text="像素矢量工坊   /   一个像素，一个正方形",
             bg=INK,
             fg="#91A69F",
-            font=(FONT_UI, 9),
-        ).pack(anchor="w", pady=(px(1), 0))
+            font=(FONT_UI, 10),
+        )
+        subtitle_label.pack(anchor="w", pady=(px(1), 0))
+
+        window_controls = WindowControls(
+            inner,
+            self._minimize_window,
+            self._toggle_maximize,
+            self._on_close,
+        )
+        window_controls.pack(side="right", padx=(px(10), 0), pady=px(8))
+        self._window_controls = window_controls
 
         about = tk.Button(
             inner,
@@ -719,6 +1544,241 @@ class Pixel2SVGApp:
         self._header_open_button = open_button
         self._recent_button = recent_button
         self._export_buttons.append(export_button)
+        for widget in (
+            header,
+            inner,
+            logo,
+            titles,
+            title_label,
+            subtitle_label,
+        ):
+            widget.bind(
+                "<ButtonPress-1>", self._on_titlebar_press, add="+"
+            )
+            widget.bind(
+                "<B1-Motion>", self._on_titlebar_drag, add="+"
+            )
+            widget.bind(
+                "<ButtonRelease-1>", self._on_titlebar_release, add="+"
+            )
+            widget.bind(
+                "<Double-Button-1>", self._on_titlebar_double, add="+"
+            )
+
+    def _setup_custom_window(self) -> None:
+        if sys.platform == "win32":
+            try:
+                from ctypes import wintypes
+
+                user32 = ctypes.windll.user32
+                hwnd = int(self.root.wm_frame(), 16)
+                getter = getattr(user32, "GetWindowLongPtrW", None)
+                setter = getattr(user32, "SetWindowLongPtrW", None)
+                if getter is None:
+                    getter = user32.GetWindowLongW
+                if setter is None:
+                    setter = user32.SetWindowLongW
+                getter.argtypes = [wintypes.HWND, ctypes.c_int]
+                getter.restype = ctypes.c_ssize_t
+                setter.argtypes = [
+                    wintypes.HWND,
+                    ctypes.c_int,
+                    ctypes.c_ssize_t,
+                ]
+                setter.restype = ctypes.c_ssize_t
+                style = getter(hwnd, -20)
+                style = (style | 0x00040000) & ~0x00000080
+                setter(hwnd, -20, style)
+                user32.SetWindowPos(
+                    hwnd,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0x0002 | 0x0001 | 0x0004 | 0x0020,
+                )
+            except Exception:
+                pass
+        self._setup_resize_grips()
+
+    def _setup_resize_grips(self) -> None:
+        if self._resize_grips:
+            return
+        specs = {
+            "n": (0, 0, 1, 0, 0, px(5), "size_ns", INK),
+            "s": (0, 1, 1, 0, 0, px(5), "size_ns", BG),
+            "w": (0, 0, 0, 1, px(5), 0, "size_we", BG),
+            "e": (1, 0, 0, 1, px(5), 0, "size_we", BG),
+            "nw": (0, 0, 0, 0, px(10), px(10), "size_nw_se", INK),
+            "ne": (1, 0, 0, 0, px(10), px(10), "size_ne_sw", INK),
+            "sw": (0, 1, 0, 0, px(10), px(10), "size_nw_se", BG),
+            "se": (1, 1, 0, 0, px(10), px(10), "size_ne_sw", BG),
+        }
+        for edge, (
+            relx,
+            rely,
+            relwidth,
+            relheight,
+            width,
+            height,
+            cursor,
+            color,
+        ) in specs.items():
+            grip = tk.Frame(
+                self.root,
+                bg=color,
+                cursor=cursor,
+                bd=0,
+                highlightthickness=0,
+            )
+            options = dict(
+                relx=relx,
+                rely=rely,
+                relwidth=relwidth,
+                relheight=relheight,
+                width=width,
+                height=height,
+                x=0 if relx == 0 else -width,
+                y=0 if rely == 0 else -height,
+            )
+            grip.place(**options)
+            self._resize_placements.append((grip, options))
+            grip.bind(
+                "<ButtonPress-1>",
+                lambda event, name=edge: self._start_resize(name, event),
+            )
+            grip.bind("<B1-Motion>", self._on_resize_motion)
+            grip.bind("<ButtonRelease-1>", self._end_resize)
+            grip.lift()
+            self._resize_grips.append(grip)
+
+    def _set_resize_grips_visible(self, visible: bool) -> None:
+        if visible:
+            for grip, options in self._resize_placements:
+                grip.place(**options)
+                grip.lift()
+        else:
+            for grip in self._resize_grips:
+                grip.place_forget()
+
+    def _work_area(self) -> tuple[int, int, int, int]:
+        if sys.platform == "win32":
+            try:
+                from ctypes import wintypes
+
+                class RECT(ctypes.Structure):
+                    _fields_ = [
+                        ("left", wintypes.LONG),
+                        ("top", wintypes.LONG),
+                        ("right", wintypes.LONG),
+                        ("bottom", wintypes.LONG),
+                    ]
+
+                rect = RECT()
+                if ctypes.windll.user32.SystemParametersInfoW(
+                    0x0030, 0, ctypes.byref(rect), 0
+                ):
+                    return (
+                        rect.left,
+                        rect.top,
+                        rect.right - rect.left,
+                        rect.bottom - rect.top,
+                    )
+            except Exception:
+                pass
+        return (
+            0,
+            0,
+            self.root.winfo_screenwidth(),
+            self.root.winfo_screenheight(),
+        )
+
+    def _toggle_maximize(self) -> None:
+        if self._maximized:
+            if self._restore_geometry:
+                self.root.geometry(self._restore_geometry)
+            self._maximized = False
+            self._window_controls.set_maximized(False)
+            self._set_resize_grips_visible(True)
+            return
+        self._restore_geometry = self.root.geometry()
+        x, y, width, height = self._work_area()
+        self.root.geometry(f"{width}x{height}+{x}+{y}")
+        self._maximized = True
+        self._window_controls.set_maximized(True)
+        self._set_resize_grips_visible(False)
+
+    def _minimize_window(self) -> None:
+        if sys.platform == "win32":
+            try:
+                hwnd = int(self.root.wm_frame(), 16)
+                ctypes.windll.user32.ShowWindow(hwnd, 6)
+                return
+            except Exception:
+                pass
+        self.root.iconify()
+
+    def _start_resize(self, edge: str, event) -> None:
+        if self._maximized:
+            return
+        self._resize_edge = edge
+        self._resize_origin = (
+            event.x_root,
+            event.y_root,
+            self.root.winfo_x(),
+            self.root.winfo_y(),
+            self.root.winfo_width(),
+            self.root.winfo_height(),
+        )
+
+    def _on_resize_motion(self, event) -> None:
+        if self._resize_edge is None or self._resize_origin is None:
+            return
+        start_x, start_y, x, y, width, height = self._resize_origin
+        dx = event.x_root - start_x
+        dy = event.y_root - start_y
+        min_width, min_height = self._min_window_size
+        left, top, right, bottom = x, y, x + width, y + height
+        if "w" in self._resize_edge:
+            left = min(right - min_width, x + dx)
+        if "e" in self._resize_edge:
+            right = max(left + min_width, x + width + dx)
+        if "n" in self._resize_edge:
+            top = min(bottom - min_height, y + dy)
+        if "s" in self._resize_edge:
+            bottom = max(top + min_height, y + height + dy)
+        self.root.geometry(
+            f"{right - left}x{bottom - top}+{left}+{top}"
+        )
+
+    def _end_resize(self, _event=None) -> None:
+        self._resize_edge = None
+        self._resize_origin = None
+
+    def _on_titlebar_press(self, event) -> None:
+        if self._maximized:
+            return
+        self._title_drag_origin = (
+            event.x_root,
+            event.y_root,
+            self.root.winfo_x(),
+            self.root.winfo_y(),
+        )
+
+    def _on_titlebar_drag(self, event) -> None:
+        if self._maximized or self._title_drag_origin is None:
+            return
+        start_x, start_y, x, y = self._title_drag_origin
+        self.root.geometry(
+            f"+{x + event.x_root - start_x}+{y + event.y_root - start_y}"
+        )
+
+    def _on_titlebar_release(self, _event=None) -> None:
+        self._title_drag_origin = None
+
+    def _on_titlebar_double(self, _event=None) -> None:
+        self._toggle_maximize()
 
     def _build_sidebar(self, parent: tk.Frame) -> None:
         self._build_source_card(parent)
@@ -893,27 +1953,15 @@ class Pixel2SVGApp:
             fg=INK,
             font=(FONT_UI, 9),
         ).pack(side="left")
-        spin = tk.Spinbox(
+        spin = P2SSpinbox(
             scale_row,
+            variable=self.scale_var,
             from_=1,
             to=100,
-            textvariable=self.scale_var,
-            width=5,
-            font=(FONT_MONO, 9),
-            bg=PANEL_SOFT,
-            fg=INK,
-            buttonbackground="#E9E4D8",
-            relief="flat",
-            bd=0,
-            highlightthickness=1,
-            highlightbackground=BORDER,
-            highlightcolor=ACCENT,
-            justify="center",
+            width=4,
             command=self._on_scale_changed,
         )
         spin.pack(side="right")
-        spin.bind("<FocusOut>", self._normalize_scale)
-        spin.bind("<Return>", self._normalize_scale)
         self.scale_spin = spin
         tk.Label(
             scale_row,
@@ -934,32 +1982,20 @@ class Pixel2SVGApp:
         ).pack(side="left")
         mode_box = tk.Frame(structure_row, bg=PANEL)
         mode_box.pack(side="right")
-        for value, text in (
-            ("strict", "严格 rect"),
-            ("compact", "紧凑 path"),
-            ("merged", "合并块"),
-            ("outline", "轮廓"),
-        ):
-            button = tk.Radiobutton(
-                mode_box,
-                text=text,
-                variable=self.mode_var,
-                value=value,
-                command=self._on_mode_changed,
-                bg=PANEL_SOFT,
-                fg=INK,
-                activebackground="#E9E4D8",
-                activeforeground=INK,
-                selectcolor=ACCENT_SOFT,
-                font=(FONT_UI, 8),
-                bd=0,
-                highlightthickness=0,
-                indicatoron=False,
-                padx=px(7),
-                pady=px(3),
-                cursor="hand2",
-            )
-            button.pack(side="left", padx=(px(3), 0))
+        self.mode_selector = P2SModeSelector(
+            mode_box,
+            self.mode_var,
+            [
+                ("strict", "严格 rect"),
+                ("compact", "紧凑 path"),
+                ("merged", "合并块"),
+                ("outline", "轮廓"),
+            ],
+            self._on_mode_changed,
+            width=px(286),
+        )
+        self.mode_selector.pack()
+        self.mode_var.trace_add("write", self._sync_mode_selector)
 
         self.tolerance_row = tk.Frame(box, bg=PANEL)
         tk.Label(
@@ -969,28 +2005,6 @@ class Pixel2SVGApp:
             fg=INK,
             font=(FONT_UI, 9),
         ).pack(side="left")
-        self.tolerance_scale = tk.Scale(
-            self.tolerance_row,
-            from_=0,
-            to=100,
-            resolution=1,
-            orient="horizontal",
-            variable=self.tolerance_var,
-            command=self._on_tolerance_changed,
-            showvalue=False,
-            bg=PANEL,
-            fg=INK,
-            activebackground=ACCENT,
-            troughcolor="#E4DFD3",
-            highlightthickness=0,
-            bd=0,
-            sliderlength=px(11),
-            width=px(7),
-            length=px(165),
-        )
-        self.tolerance_scale.pack(
-            side="left", fill="x", expand=True, padx=(px(8), px(6))
-        )
         tk.Label(
             self.tolerance_row,
             textvariable=self.tolerance_value_var,
@@ -998,8 +2012,19 @@ class Pixel2SVGApp:
             fg=MUTED,
             width=3,
             anchor="e",
-            font=(FONT_MONO, 8),
+            font=(FONT_MONO, 9),
         ).pack(side="right")
+        self.tolerance_scale = P2SSlider(
+            self.tolerance_row,
+            from_=0,
+            to=100,
+            variable=self.tolerance_var,
+            command=self._on_tolerance_changed,
+            bg=PANEL,
+        )
+        self.tolerance_scale.pack(
+            side="left", fill="x", expand=True, padx=(px(8), px(6))
+        )
 
         self.display_size_label = tk.Label(
             box,
@@ -1020,27 +2045,15 @@ class Pixel2SVGApp:
             fg=INK,
             font=(FONT_UI, 9),
         ).pack(side="left")
-        alpha_spin = tk.Spinbox(
+        alpha_spin = P2SSpinbox(
             alpha_row,
+            variable=self.alpha_threshold_var,
             from_=0,
             to=254,
-            textvariable=self.alpha_threshold_var,
-            width=4,
-            font=(FONT_MONO, 9),
-            bg=PANEL_SOFT,
-            fg=INK,
-            buttonbackground="#E9E4D8",
-            relief="flat",
-            bd=0,
-            highlightthickness=1,
-            highlightbackground=BORDER,
-            highlightcolor=ACCENT,
-            justify="center",
+            width=3,
             command=self._on_alpha_threshold_changed,
         )
         alpha_spin.pack(side="right")
-        alpha_spin.bind("<FocusOut>", self._normalize_alpha_threshold)
-        alpha_spin.bind("<Return>", self._normalize_alpha_threshold)
         self.alpha_spin = alpha_spin
         tk.Label(
             alpha_row,
@@ -1119,8 +2132,8 @@ class Pixel2SVGApp:
             fg=INK,
             anchor="w",
             justify="left",
-            wraplength=px(315),
-            font=(FONT_MONO, 8),
+            wraplength=px(340),
+            font=(FONT_MONO, 9),
         ).pack(fill="x")
 
         self._sidebar_export_button = tk.Button(
@@ -1363,6 +2376,7 @@ class Pixel2SVGApp:
         self.root.bind("<Control-1>", lambda _event: self.actual_size())
         self.root.bind("<Control-v>", self._on_paste)
         self.root.bind("<Control-V>", self._on_paste)
+        self.root.bind("<Alt-F4>", lambda _event: self._on_close())
         self.root.bind("<Escape>", self._on_escape)
         self.root.bind_all("<MouseWheel>", self._on_global_wheel, add="+")
         self.root.bind_all("<Button-4>", self._on_global_wheel_linux, add="+")
@@ -1867,35 +2881,51 @@ class Pixel2SVGApp:
         self.recent_files = self.recent_files[:8]
 
     def _show_recent_menu(self) -> None:
-        menu = tk.Menu(
-            self.root,
-            tearoff=0,
-            font=(FONT_UI, 9),
-        )
+        if self._recent_menu is not None:
+            self._recent_menu.close()
+            self._recent_menu = None
+            return
+        items = []
         if self.recent_files:
             for path in self.recent_files:
-                menu.add_command(
-                    label=shorten_middle(path.name, 30),
-                    command=lambda p=path: self._open_recent(p),
+                items.append(
+                    {
+                        "kind": "command",
+                        "label": path.name,
+                        "detail": str(path.parent),
+                        "command": lambda p=path: self._open_recent(p),
+                    }
                 )
-            menu.add_separator()
-            menu.add_command(
-                label="清除最近记录", command=self._clear_recent
+            items.append({"kind": "separator"})
+            items.append(
+                {
+                    "kind": "command",
+                    "label": "清除最近记录",
+                    "command": self._clear_recent,
+                }
             )
         else:
-            menu.add_command(label="暂无最近文件", state="disabled")
-        try:
-            x = self._recent_button.winfo_rootx()
-            y = (
-                self._recent_button.winfo_rooty()
-                + self._recent_button.winfo_height()
+            items.append(
+                {
+                    "kind": "command",
+                    "label": "暂无最近文件",
+                    "disabled": True,
+                }
             )
-            menu.tk_popup(x, y)
-        finally:
-            try:
-                menu.grab_release()
-            except tk.TclError:
-                pass
+        x = self._recent_button.winfo_rootx()
+        y = (
+            self._recent_button.winfo_rooty()
+            + self._recent_button.winfo_height()
+            + px(5)
+        )
+        self._recent_menu = P2SMenu(
+            self.root,
+            items,
+            x,
+            y,
+            width=px(300),
+            on_close=lambda: setattr(self, "_recent_menu", None),
+        )
 
     def _open_recent(self, path: Path) -> None:
         if path.is_file():
@@ -2149,6 +3179,11 @@ class Pixel2SVGApp:
             self._update_stats()
             self._on_scale_changed()
 
+    def _sync_mode_selector(self, *_args) -> None:
+        selector = getattr(self, "mode_selector", None)
+        if selector is not None:
+            selector.set(self.mode_var.get(), animate=True)
+
     def _on_mode_changed(self) -> None:
         mode = self.mode_var.get()
         if mode in ("merged", "outline"):
@@ -2307,7 +3342,7 @@ class Pixel2SVGApp:
         if path is None:
             self.output_path_var.set("导出时选择位置")
         else:
-            self.output_path_var.set(shorten_middle(str(path), 52))
+            self.output_path_var.set(shorten_middle(str(path), 40))
 
     def _refresh_action_states(self) -> None:
         has_image = self.image is not None
