@@ -7,6 +7,8 @@
 > Worker 导出进度和 SVG 保存/下载；裁剪与像素 hover 属于 Phase 3，最近文件仅桌面版。
 > 旧的 Python/Tkinter v1.5 应用已完整归档到 [`legacy/`](legacy/)，仅作为行为参照，不参与构建。
 
+![Pixel2SVG Web MVP](docs/web-mvp.png)
+
 ## 目标
 
 同一套 React + TypeScript 代码，交付两个产品：
