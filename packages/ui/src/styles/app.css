@@ -30,6 +30,23 @@
   box-sizing: border-box;
 }
 
+/* 全站无衬线：页面、标题和表单控件都不依赖浏览器默认的衬线字体。 */
+html,
+body,
+#root,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+button,
+input,
+textarea,
+select {
+  font-family: var(--p2s-font-ui);
+}
+
 .app-shell {
   display: flex;
   flex-direction: column;
@@ -751,17 +768,30 @@
   color: var(--p2s-muted);
 }
 
-.stats__pending {
-  margin: 3px 0 0;
-  font-family: var(--p2s-font-mono);
-  font-size: 0.6rem;
+.stats__pending,
+.stats__error {
+  /* 临时统计状态固定在视口右下角，完全不参与 card 文档流，
+     出现/消失不会改变 section 高度。 */
+  position: fixed;
+  right: 24px;
+  bottom: 48px;
+  z-index: 60;
+  max-width: min(380px, calc(100vw - 48px));
+  margin: 0;
+  padding: 7px 10px;
+  border: 2px solid var(--p2s-coral-dark);
+  background: var(--p2s-paper-raised);
   color: var(--p2s-coral-dark);
+  font-family: var(--p2s-font-ui);
+  font-size: 0.68rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: p2s-fade-swap 120ms var(--p2s-ease) both;
 }
 
 .stats__error {
-  margin: 4px 0 0;
-  font-size: 0.64rem;
-  line-height: 1.55;
+  border-color: var(--p2s-coral);
   color: #a3341c;
 }
 
@@ -1172,6 +1202,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .stats,
+  .stats__pending,
+  .stats__error,
   .rules__rule,
   .swap-fade,
   .progress__fill,

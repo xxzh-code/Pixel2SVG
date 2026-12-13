@@ -142,10 +142,14 @@ export function StatsPanel({
         </div>
       </div>
       <p className="stats__note">{values.note}</p>
-      {pending ? <p className="stats__pending">正在统计当前设置…</p> : null}
-      {error ? (
-        <p className="stats__error" role="status">
-          {error}
+      {pending || error ? (
+        <p
+          className={error ? "stats__error" : "stats__pending"}
+          role="status"
+          aria-live="polite"
+          data-testid="pixel2svg-stats-status"
+        >
+          {error ?? "正在统计当前设置…"}
         </p>
       ) : null}
     </div>
