@@ -21,6 +21,10 @@
       "types": "./src/runtime/stats.ts",
       "default": "./src/runtime/stats.ts"
     },
+    "./runtime/preview-policy": {
+      "types": "./src/runtime/preview-policy.ts",
+      "default": "./src/runtime/preview-policy.ts"
+    },
     "./styles/app.css": "./src/styles/app.css"
   },
   "scripts": {

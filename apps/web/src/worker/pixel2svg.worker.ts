@@ -8,6 +8,7 @@ import type { BitmapImage, ExportOptions } from "@pixel2svg/core";
 import { decodeImageBytes, WEB_MAX_PIXELS } from "@pixel2svg/platform/browser";
 import type { DecodedImage } from "@pixel2svg/platform/browser";
 import { cropKey } from "@pixel2svg/ui/runtime/crop";
+import { canUseFastPreview } from "@pixel2svg/ui/runtime/preview-policy";
 import { outputShapeCount } from "@pixel2svg/ui/runtime/stats";
 import {
   createFailedResponse,
@@ -222,8 +223,8 @@ function handleExport(request: WorkerExportRequest): void {
  * - opaque/translucent：裁剪 + Alpha 阈值后的有效图像计数；
  * - byteSize：SVG 的实际 UTF-8 字节数。
  *
- * scale 固定为 1；若 Worker 不支持 SVG 光栅化，则回传 SVG 字节交给主线程处理，
- * 不会静默回退为原图。
+ * scale 固定为 1；完整预览的位图必须由 Worker 提供。若 Worker 无法光栅化，
+ * 直接返回明确错误，主线程不会用 `<img>`/Canvas 重算。
  */
 async function handlePreview(request: WorkerPreviewRequest): Promise<void> {
   const start = performance.now();
@@ -253,38 +254,64 @@ async function handlePreview(request: WorkerPreviewRequest): Promise<void> {
     };
     const elapsedMs = performance.now() - start;
 
-    if (typeof createImageBitmap === "function") {
-      try {
-        const svgBlob = new Blob([svgBytes.buffer as ArrayBuffer], {
-          type: "image/svg+xml",
-        });
-        const bitmap = await createImageBitmap(svgBlob);
-        if (
-          bitmap.width === result.width &&
-          bitmap.height === result.height
-        ) {
-          post(
-            {
-              type: "previewed",
-              requestId: request.requestId,
-              bitmap,
-              width: result.width,
-              height: result.height,
-              stats,
-              elapsedMs,
-              ...(request.options.crop ? { crop: request.options.crop } : {}),
-            },
-            [bitmap],
-          );
-          return;
-        }
-        bitmap.close();
-      } catch {
-        // 继续走 SVG 字节 → 主线程光栅化。
-      }
+    // 快路径：strict/compact 且无裁剪、Alpha=0 时输出像素与源图一致，视觉上
+    // 直接复用源 ImageBitmap；统计仍来自上面的实际 SVG。
+    if (
+      canUseFastPreview(
+        request.options.mode,
+        request.options.crop ?? null,
+        request.options.alphaThreshold,
+      )
+    ) {
+      post({
+        type: "previewed",
+        requestId: request.requestId,
+        fastPath: true,
+        width: effective.width,
+        height: effective.height,
+        stats,
+        elapsedMs,
+      });
+      return;
     }
 
     const svgBuffer = svgBytes.buffer as ArrayBuffer;
+    let bitmap: ImageBitmap | null = null;
+    if (typeof createImageBitmap === "function") {
+      try {
+        const svgBlob = new Blob([svgBuffer], { type: "image/svg+xml" });
+        const candidate = await createImageBitmap(svgBlob);
+        if (
+          candidate.width === result.width &&
+          candidate.height === result.height
+        ) {
+          bitmap = candidate;
+        } else {
+          candidate.close();
+        }
+      } catch {
+        // Worker 不支持 SVG 解码（Edge 实测常见）：回传 SVG 字节，由客户端
+        // 在受控的单飞槽位里做主线程回退。
+      }
+    }
+
+    if (bitmap) {
+      post(
+        {
+          type: "previewed",
+          requestId: request.requestId,
+          bitmap,
+          width: result.width,
+          height: result.height,
+          stats,
+          elapsedMs,
+          ...(request.options.crop ? { crop: request.options.crop } : {}),
+        },
+        [bitmap],
+      );
+      return;
+    }
+
     post(
       {
         type: "previewed",

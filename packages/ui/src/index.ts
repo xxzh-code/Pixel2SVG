@@ -43,6 +43,9 @@ export { countsFromStats } from "./runtime/counts";
 export type { EffectiveCounts } from "./runtime/counts";
 
 export { exportButtonLabel } from "./runtime/labels";
+export { canUseFastPreview } from "./runtime/preview-policy";
+export { previewStatusLabel } from "./runtime/preview-status";
+export type { PreviewStatus } from "./runtime/preview-status";
 export { outputShapeCount } from "./runtime/stats";
 export type { SvgShapeCounts } from "./runtime/stats";
 export { formatAlphaPercent, formatBytes, formatDimensions, formatElapsed, formatInteger } from "./runtime/format";

@@ -231,11 +231,23 @@ describe("worker protocol responses", () => {
       isWorkerResponse({
         type: "previewed",
         requestId: 6,
-        svgBytes: new ArrayBuffer(8),
+        fastPath: true,
         width: 48,
         height: 36,
         stats: previewStats,
         elapsedMs: 12,
+      }),
+    ).toBe(true);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
+        requestId: 8,
+        svgBytes: new ArrayBuffer(16),
+        width: 48,
+        height: 36,
+        stats: previewStats,
+        elapsedMs: 12,
+        crop: { x: 1, y: 2, width: 30, height: 20 },
       }),
     ).toBe(true);
     expect(
@@ -322,7 +334,40 @@ describe("worker protocol responses", () => {
     expect(
       isWorkerResponse({
         type: "previewed",
+        requestId: 7,
+        svgBytes: "not-bytes",
+        width: 48,
+        height: 36,
+        stats: previewStats,
+        elapsedMs: 1,
+      }),
+    ).toBe(false);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
         requestId: 8,
+        fastPath: false,
+        width: 48,
+        height: 36,
+        stats: previewStats,
+        elapsedMs: 1,
+      }),
+    ).toBe(false);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
+        requestId: 9,
+        fastPath: "yes",
+        width: 48,
+        height: 36,
+        stats: previewStats,
+        elapsedMs: 1,
+      }),
+    ).toBe(false);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
+        requestId: 10,
         bitmap: {},
         width: 0,
         height: 36,

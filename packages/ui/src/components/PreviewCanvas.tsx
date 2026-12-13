@@ -11,6 +11,10 @@ import {
 import type { ImagePoint } from "../runtime/crop";
 import { formatDimensions } from "../runtime/format";
 import { describePixel, isAlphaIgnored } from "../runtime/pixels";
+import {
+  previewStatusLabel,
+  type PreviewStatus,
+} from "../runtime/preview-status";
 import type { CropRegion } from "../types";
 
 const MIN_ZOOM = 0.02;
@@ -52,13 +56,13 @@ interface HoverState {
   sourceOnly: boolean;
 }
 
-export type PreviewStatus = "idle" | "loading" | "error";
-
 export interface PreviewCanvasProps {
-  /** 原图位图；用作裁剪外上下文和输出预览失败时的明确降级。 */
+  /** 原图位图；用作裁剪外上下文和快路径的实际视觉输出。 */
   bitmap: ImageBitmap | null;
-  /** 由 Worker/SVG 光栅化得到的实际输出位图；null 表示尚未生成/失败。 */
+  /** Worker 光栅化的实际输出位图；快路径为 null。 */
   outputBitmap: ImageBitmap | null;
+  /** strict/compact 快路径：视觉输出直接使用源图。 */
+  outputFastPath: boolean;
   /** 输出位图对应的裁剪区域；null 表示无裁剪、覆盖整图。 */
   outputCrop: CropRegion | null;
   previewStatus: PreviewStatus;
@@ -176,6 +180,7 @@ function drawCropLabel(
 export function PreviewCanvas({
   bitmap,
   outputBitmap,
+  outputFastPath,
   outputCrop,
   previewStatus,
   previewError,
@@ -763,7 +768,7 @@ export function PreviewCanvas({
     let sampleBitmap = currentBitmap;
     let sampleX = pixelX;
     let sampleY = pixelY;
-    let sourceOnly = true;
+    let sourceOnly = !outputFastPath;
     let outsideCrop = false;
 
     if (output) {
@@ -1086,7 +1091,9 @@ export function PreviewCanvas({
           data-testid="pixel2svg-preview"
           aria-label={
             sourceName
-              ? `${sourceName} 的${outputBitmap ? "输出" : "像素"}预览，${formatDimensions(width, height)}`
+              ? `${sourceName} 的${
+                  outputBitmap || outputFastPath ? "输出" : "像素"
+                }预览，${formatDimensions(width, height)}`
               : "图片预览区域"
           }
         />
@@ -1119,7 +1126,7 @@ export function PreviewCanvas({
           </div>
         ) : null}
 
-        {previewStatus !== "idle" ? (
+        {previewStatusLabel(previewStatus, previewError) ? (
           <div
             className={
               previewStatus === "error"
@@ -1130,9 +1137,7 @@ export function PreviewCanvas({
             aria-live="polite"
             data-testid="pixel2svg-preview-status"
           >
-            {previewStatus === "loading"
-              ? "正在生成输出预览…"
-              : `输出预览失败：${previewError ?? "未知错误"}`}
+            {previewStatusLabel(previewStatus, previewError)}
             {previewStatus === "error" ? (
               <span className="preview-output-status__hint">
                 当前显示原图；导出仍使用相同设置。
@@ -1173,10 +1178,14 @@ export function PreviewCanvas({
             ? `${formatDimensions(width, height)}${
                 crop ? ` · 选区 ${formatDimensions(crop.width, crop.height)}` : ""
               } · ${
-                outputBitmap
-                  ? "输出预览"
-                  : previewStatus === "loading"
-                    ? "生成输出预览…"
+                outputBitmap || outputFastPath
+                  ? previewStatus === "settling" || previewStatus === "updating"
+                    ? "旧预览 · 待更新"
+                    : outputFastPath
+                      ? "输出预览（快速）"
+                      : "输出预览"
+                  : previewStatus === "settling" || previewStatus === "updating"
+                    ? "原图 · 待更新"
                     : previewStatus === "error"
                       ? "原图（输出预览失败）"
                       : "原图"

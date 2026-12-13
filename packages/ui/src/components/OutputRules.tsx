@@ -25,6 +25,8 @@ export interface OutputRulesProps {
   statsPending: boolean;
   statsError?: string | null;
   disabled?: boolean;
+  /** 拖动/键盘输入结束，立即触发 settle 预览。 */
+  onSettled?: () => void;
 }
 
 /** 输出规则：模式、容差、Alpha 阈值、显示倍数与实时统计。 */
@@ -37,6 +39,7 @@ export function OutputRules({
   statsPending,
   statsError = null,
   disabled = false,
+  onSettled,
 }: OutputRulesProps) {
   const [scaleDraft, setScaleDraft] = useState(String(settings.scale));
 
@@ -72,7 +75,10 @@ export function OutputRules({
 
       <ModeSelector
         mode={settings.mode}
-        onChange={(mode) => onChange({ mode })}
+        onChange={(mode) => {
+          onChange({ mode });
+          onSettled?.();
+        }}
         disabled={disabled}
       />
 
@@ -94,6 +100,10 @@ export function OutputRules({
         value={settings.tolerance}
         disabled={disabled || !toleranceActive}
         onChange={(event) => onChange({ tolerance: Number(event.target.value) })}
+        onPointerUp={onSettled}
+        onPointerCancel={onSettled}
+        onKeyUp={onSettled}
+        onBlur={onSettled}
         aria-describedby="tolerance-hint"
       />
       <p id="tolerance-hint" className="rules__hint">
@@ -121,6 +131,10 @@ export function OutputRules({
         value={settings.alphaThreshold}
         disabled={disabled}
         onChange={(event) => onChange({ alphaThreshold: Number(event.target.value) })}
+        onPointerUp={onSettled}
+        onPointerCancel={onSettled}
+        onKeyUp={onSettled}
+        onBlur={onSettled}
         aria-describedby="alpha-hint"
       />
       <p id="alpha-hint" className="rules__hint">

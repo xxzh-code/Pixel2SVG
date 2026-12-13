@@ -5,7 +5,9 @@ import {
   AppHeader,
   buildExportOptions,
   buildPreviewOptions,
+  canUseFastPreview,
   countsFromStats,
+  cropKey,
   ExportCard,
   formatBytes,
   formatDimensions,
@@ -18,7 +20,7 @@ import {
   SourceCard,
   toSettingsRecord,
 } from "@pixel2svg/ui";
-import type { CropRegion, OutputStats } from "@pixel2svg/ui";
+import type { CropRegion, OutputStats, PreviewStatus } from "@pixel2svg/ui";
 import {
   createBrowserPlatformAdapter,
   IMAGE_FILE_ACCEPT,
@@ -36,23 +38,24 @@ import {
   ConversionWorkerClient,
   describeWorkerError,
   ExportCancelledError,
+  PreviewSupersededError,
 } from "../worker/client";
 import type { DecodedImageInfo } from "../worker/protocol";
 
 const LARGE_EXPORT_SHAPE_LIMIT = 250_000;
-const PREVIEW_DEBOUNCE_MS = 220;
+const PREVIEW_SETTLE_MS = 300;
 const SETTINGS_SAVE_DEBOUNCE_MS = 300;
 
 interface OutputPreviewState {
-  bitmap: ImageBitmap;
+  /** 完整预览为 Worker 位图；strict/compact 快路径为 null。 */
+  bitmap: ImageBitmap | null;
+  fastPath: boolean;
   crop: CropRegion | null;
   width: number;
   height: number;
   stats: OutputStats;
   key: string;
 }
-
-type PreviewStatus = "idle" | "loading" | "error";
 
 /**
  * Web MVP 主界面。
@@ -72,6 +75,7 @@ export function App() {
   const [previewStatus, setPreviewStatus] = useState<PreviewStatus>("idle");
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [exportIntent, setExportIntent] = useState(false);
+  const [settleSignal, setSettleSignal] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [settingsReady, setSettingsReady] = useState(false);
   const [fileSystemAccess] = useState(() => supportsFileSystemAccess());
@@ -85,10 +89,19 @@ export function App() {
   const previewGateRef = useRef<PreviewRequestGate | null>(null);
   const previewCompletedKeyRef = useRef<string | null>(null);
   const previewTimerRef = useRef(0);
+  const previewSentKeyRef = useRef<string | null>(null);
+  const lastSettleSignalRef = useRef(0);
 
   const replaceOutputPreview = useCallback((next: OutputPreviewState | null) => {
     outputPreviewRef.current = next;
     setOutputPreview(next);
+  }, []);
+
+  const clearPreviewTimer = useCallback(() => {
+    if (previewTimerRef.current !== 0) {
+      window.clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = 0;
+    }
   }, []);
 
   const replacePreview = useCallback((next: ImageBitmap | null) => {
@@ -178,6 +191,10 @@ export function App() {
         return;
       }
       const client = ensureClient();
+      client.cancelPendingPreview();
+      previewGateRef.current?.invalidate();
+      clearPreviewTimer();
+      previewSentKeyRef.current = null;
       const sequence = loadSequenceRef.current + 1;
       loadSequenceRef.current = sequence;
       dispatch({ type: "source/loading" });
@@ -187,6 +204,8 @@ export function App() {
           return;
         }
         previewGateRef.current?.invalidate();
+        clearPreviewTimer();
+        previewSentKeyRef.current = null;
         previewCompletedKeyRef.current = null;
         replaceOutputPreview(null);
         setPreviewStatus("idle");
@@ -203,7 +222,7 @@ export function App() {
         dispatch({ type: "source/load-error", message: describeWorkerError(error) });
       }
     },
-    [canOpen, ensureClient, replaceOutputPreview],
+    [canOpen, clearPreviewTimer, ensureClient, replaceOutputPreview],
   );
 
   const handleClear = useCallback(() => {
@@ -211,7 +230,10 @@ export function App() {
       return;
     }
     loadSequenceRef.current += 1;
+    clientRef.current?.cancelPendingPreview();
     previewGateRef.current?.invalidate();
+    clearPreviewTimer();
+    previewSentKeyRef.current = null;
     previewCompletedKeyRef.current = null;
     clientRef.current?.resetSource();
     replacePreview(null);
@@ -219,7 +241,13 @@ export function App() {
     setPreviewStatus("idle");
     setPreviewError(null);
     dispatch({ type: "source/cleared" });
-  }, [exporting, loading, replaceOutputPreview, replacePreview]);
+  }, [
+    clearPreviewTimer,
+    exporting,
+    loading,
+    replaceOutputPreview,
+    replacePreview,
+  ]);
 
   const handleCropChange = useCallback((crop: CropRegion | null) => {
     if (!crop) {
@@ -236,12 +264,21 @@ export function App() {
     dispatch({ type: "crop/clear", exitMode: false });
   }, []);
 
+  const handleSettingsSettled = useCallback(() => {
+    setSettleSignal((value) => value + 1);
+  }, []);
+
   useEffect(() => {
     const gate = previewGateRef.current ?? new PreviewRequestGate();
     previewGateRef.current = gate;
-    const token = gate.next();
+    const immediate = settleSignal !== lastSettleSignalRef.current;
+    lastSettleSignalRef.current = settleSignal;
 
     if (!state.source) {
+      gate.invalidate();
+      clearPreviewTimer();
+      previewSentKeyRef.current = null;
+      clientRef.current?.cancelPendingPreview();
       previewCompletedKeyRef.current = null;
       replaceOutputPreview(null);
       setPreviewStatus("idle");
@@ -250,7 +287,11 @@ export function App() {
     }
 
     if (loading || previewPaused) {
-      // 不在加载/导出期间生成预览；保留最近的输出位图。
+      // 加载/导出/保存选择优先：丢弃未开始的预览，保留与当前 key 匹配的输出。
+      gate.invalidate();
+      clearPreviewTimer();
+      previewSentKeyRef.current = null;
+      clientRef.current?.cancelPendingPreview();
       setPreviewStatus((current) =>
         outputPreviewRef.current ? "idle" : current === "error" ? "error" : "idle",
       );
@@ -261,54 +302,100 @@ export function App() {
       previewCompletedKeyRef.current === statsKey &&
       outputPreviewRef.current !== null
     ) {
+      // 设置改回已有输出时，仍要撤销为其他 key 发出/排队的预览，避免旧响应回来
+      // 覆盖当前已有结果。
+      if (
+        previewSentKeyRef.current !== null &&
+        previewSentKeyRef.current !== statsKey
+      ) {
+        gate.next();
+        clientRef.current?.cancelPendingPreview();
+        previewSentKeyRef.current = null;
+      }
       setPreviewStatus("idle");
       setPreviewError(null);
       return;
     }
 
-    // 设置/裁剪已变化：先撤掉旧输出，避免用旧位图展示新设置。
-    replaceOutputPreview(null);
-    setPreviewStatus("loading");
-    setPreviewError(null);
+    if (previewSentKeyRef.current === statsKey) {
+      // 单飞请求已交给 Worker/正在排队；同一 key 的 pointerup 不再发第二次，
+      // 也不能刷新 gate，否则会丢弃正在执行的响应。
+      return;
+    }
 
+    const token = gate.next();
+    clearPreviewTimer();
+    // 新的 key 立即丢弃尚未开始的旧 pending，避免它在当前请求结束后又启动一次；
+    // 正在执行的 preview 无法抢占。
+    clientRef.current?.cancelPendingPreview();
+    previewSentKeyRef.current = null;
     const client = ensureClient();
     const options = buildPreviewOptions(state.settings, state.crop);
-    const timer = window.setTimeout(() => {
-      previewTimerRef.current = 0;
-      client
-        .preview(options)
-        .then((outcome) => {
-          if (!gate.isCurrent(token)) {
-            // 过期响应：位图没有所有者，必须显式释放。
-            outcome.bitmap.close();
-            return;
-          }
-          previewCompletedKeyRef.current = statsKey;
-          replaceOutputPreview({
-            bitmap: outcome.bitmap,
-            crop: outcome.crop ?? state.crop,
-            width: outcome.width,
-            height: outcome.height,
-            stats: outcome.stats,
-            key: statsKey,
-          });
-          setPreviewStatus("idle");
-          setPreviewError(null);
-        })
-        .catch((error: unknown) => {
-          if (!gate.isCurrent(token)) {
-            return;
-          }
-          if (error instanceof ExportCancelledError) {
+    const fastPath = canUseFastPreview(
+      options.mode,
+      options.crop ?? null,
+      options.alphaThreshold,
+    );
+    const existing = outputPreviewRef.current;
+    if (existing) {
+      const cropChanged = cropKey(existing.crop) !== cropKey(state.crop);
+      // 容差/Alpha 变化时保留旧预览；裁剪变化或快路径必须撤掉旧位图，
+      // 避免把旧几何当新输出。统计始终只认当前 key。
+      if (fastPath || cropChanged) {
+        replaceOutputPreview(null);
+      }
+    }
+    setPreviewStatus("settling");
+    setPreviewError(null);
+
+    const timer = window.setTimeout(
+      () => {
+        previewTimerRef.current = 0;
+        previewSentKeyRef.current = statsKey;
+        setPreviewStatus("updating");
+        client
+          .preview(options)
+          .then((outcome) => {
+            if (!gate.accept(token, outcome)) {
+              return;
+            }
+            previewSentKeyRef.current = null;
+            previewCompletedKeyRef.current = statsKey;
+            replaceOutputPreview({
+              bitmap: outcome.bitmap,
+              fastPath: outcome.fastPath,
+              crop: outcome.crop ?? state.crop,
+              width: outcome.width,
+              height: outcome.height,
+              stats: outcome.stats,
+              key: statsKey,
+            });
             setPreviewStatus("idle");
-            return;
-          }
-          previewCompletedKeyRef.current = null;
-          replaceOutputPreview(null);
-          setPreviewStatus("error");
-          setPreviewError(describeWorkerError(error));
-        });
-    }, PREVIEW_DEBOUNCE_MS);
+            setPreviewError(null);
+          })
+          .catch((error: unknown) => {
+            if (!gate.isCurrent(token)) {
+              return;
+            }
+            if (error instanceof PreviewSupersededError) {
+              if (previewSentKeyRef.current === statsKey) {
+                previewSentKeyRef.current = null;
+              }
+              return;
+            }
+            if (error instanceof ExportCancelledError) {
+              setPreviewStatus("idle");
+              return;
+            }
+            previewSentKeyRef.current = null;
+            previewCompletedKeyRef.current = null;
+            replaceOutputPreview(null);
+            setPreviewStatus("error");
+            setPreviewError(describeWorkerError(error));
+          });
+      },
+      immediate ? 0 : PREVIEW_SETTLE_MS,
+    );
     previewTimerRef.current = timer;
 
     return () => {
@@ -318,13 +405,15 @@ export function App() {
       }
     };
   }, [
+    clearPreviewTimer,
     ensureClient,
-    previewPaused,
     loading,
-    statsKey,
+    previewPaused,
     replaceOutputPreview,
+    settleSignal,
     state.crop,
     state.source,
+    statsKey,
   ]);
 
   const handleCancelExport = useCallback(() => {
@@ -343,6 +432,15 @@ export function App() {
     if (previewTimerRef.current !== 0) {
       window.clearTimeout(previewTimerRef.current);
       previewTimerRef.current = 0;
+    }
+    clientRef.current?.cancelPendingPreview();
+    previewSentKeyRef.current = null;
+    if (
+      outputPreviewRef.current &&
+      outputPreviewRef.current.key !== statsKey
+    ) {
+      // 导出使用新设置时不要继续展示旧 key 的输出；统计随后由导出优先后的预览补齐。
+      replaceOutputPreview(null);
     }
     setExportIntent(true);
     try {
@@ -554,10 +652,15 @@ export function App() {
   };
 
   const source = state.source;
-  // 统计/输出只来自当前 key 的预览；设置变化后的旧结果在 render 阶段即被隐藏。
-  const currentOutput =
-    outputPreview && outputPreview.key === statsKey ? outputPreview : null;
-  const currentStats = currentOutput?.stats ?? null;
+  // 视觉上保留同类裁剪的旧输出（容差/Alpha 拖动时可见），统计只认当前 key。
+  const displayedOutput =
+    outputPreview && cropKey(outputPreview.crop) === cropKey(state.crop)
+      ? outputPreview
+      : null;
+  const currentStats =
+    outputPreview && outputPreview.key === statsKey
+      ? outputPreview.stats
+      : null;
   const counts = countsFromStats(currentStats);
   const statsPending =
     Boolean(source) && currentStats === null && previewStatus !== "error";
@@ -649,6 +752,7 @@ export function App() {
               statsPending={statsPending}
               statsError={statsError}
               disabled={previewPaused}
+              onSettled={handleSettingsSettled}
             />
             <ExportCard
               suggestedName={suggestedName}
@@ -666,8 +770,9 @@ export function App() {
 
           <PreviewCanvas
             bitmap={preview}
-            outputBitmap={currentOutput?.bitmap ?? null}
-            outputCrop={currentOutput?.crop ?? null}
+            outputBitmap={displayedOutput?.bitmap ?? null}
+            outputFastPath={displayedOutput?.fastPath ?? false}
+            outputCrop={displayedOutput?.crop ?? null}
             previewStatus={previewStatus}
             previewError={previewError}
             width={source?.width ?? 0}

@@ -123,14 +123,19 @@ export interface WorkerExportedResponse {
 /**
  * 预览生成结果。
  *
- * 正常路径在 Worker 中把 SVG 光栅化为 ImageBitmap 并转移；若 Worker 不支持
- * SVG 光栅化，则回传 UTF-8 SVG 字节，由主线程 rasterize（不是静默回退原图）。
+ * 完整预览：Worker 内把 SVG 光栅化为 ImageBitmap 并转移；不接受主线程重算。
+ * 快速路径：strict/compact + 无裁剪 + Alpha=0 时像素与源图一致，只返回统计，
+ * 由主线程直接使用源 ImageBitmap。
  */
 export interface WorkerPreviewedResponse {
   type: "previewed";
   requestId: number;
+  /** Worker 光栅化成功时的位图；快速路径没有。 */
   bitmap?: ImageBitmap;
+  /** Worker 无法光栅化 SVG 时的受控主线程回退输入。 */
   svgBytes?: ArrayBuffer;
+  /** true 表示视觉预览复用源图，仅统计来自 Worker。 */
+  fastPath?: boolean;
   width: number;
   height: number;
   /** 同一次 exportSvg 的统计（形状/透明计数/实际字节数）。 */
@@ -316,9 +321,12 @@ export function isWorkerResponse(value: unknown): value is WorkerResponse {
       return value.svgBytes instanceof ArrayBuffer && isExportStats(value.stats);
     case "previewed": {
       const hasBitmap = isRecord(value.bitmap);
-      const hasSvg = value.svgBytes instanceof ArrayBuffer;
+      const fastPath = value.fastPath === true;
+      const hasSvgFallback = value.svgBytes instanceof ArrayBuffer;
       return (
-        (hasBitmap || hasSvg) &&
+        (hasBitmap || fastPath || hasSvgFallback) &&
+        (value.fastPath === undefined || typeof value.fastPath === "boolean") &&
+        (value.svgBytes === undefined || value.svgBytes instanceof ArrayBuffer) &&
         isPositiveInteger(value.width) &&
         isPositiveInteger(value.height) &&
         isPreviewStats(value.stats) &&

@@ -22,4 +22,18 @@ export class PreviewRequestGate {
   invalidate(): void {
     this.current += 1;
   }
+
+  /**
+   * 判断响应是否仍可提交；过期响应没有所有者，必须显式关闭其位图。
+   */
+  accept<T extends { bitmap: ImageBitmap | null }>(
+    token: number,
+    outcome: T,
+  ): boolean {
+    if (this.isCurrent(token)) {
+      return true;
+    }
+    outcome.bitmap?.close();
+    return false;
+  }
 }
