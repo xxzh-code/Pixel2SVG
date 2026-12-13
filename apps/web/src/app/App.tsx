@@ -695,7 +695,7 @@ export function App() {
         <span className="app-footer__status" data-tone={statusTone}>
           {statusText}
         </span>
-        <span>纯本地处理 · 不上传图片 · Phase 2 Web MVP</span>
+        <span>纯本地处理 · 不上传图片 · Phase 3 Web</span>
       </footer>
 
       <input

@@ -100,7 +100,7 @@ export function StatsPanel({
         </div>
         <div className="stats__cell">
           <span className="stats__value">{values.sizeText}</span>
-          <span className="stats__label">预览体积</span>
+          <span className="stats__label">预计体积</span>
         </div>
       </div>
       <p className="stats__note">{values.note}</p>
