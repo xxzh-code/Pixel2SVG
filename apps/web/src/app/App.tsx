@@ -5,19 +5,20 @@ import {
   AppHeader,
   buildExportOptions,
   buildPreviewOptions,
-  effectiveCountsFor,
+  countsFromStats,
   ExportCard,
   formatBytes,
   formatDimensions,
   formatInteger,
   MODE_META,
-  measureRequestKey,
+  statsRequestKey,
   normalizeOutputSettings,
   OutputRules,
   PreviewCanvas,
   SourceCard,
   toSettingsRecord,
 } from "@pixel2svg/ui";
+import type { CropRegion, OutputStats } from "@pixel2svg/ui";
 import {
   createBrowserPlatformAdapter,
   IMAGE_FILE_ACCEPT,
@@ -29,8 +30,6 @@ import {
   supportsFileSystemAccess,
 } from "@pixel2svg/platform/browser";
 import type { SvgSaveTarget } from "@pixel2svg/platform/browser";
-import type { CropRegion } from "@pixel2svg/ui";
-
 import { appReducer, createInitialAppState } from "./state/app-state";
 import { PreviewRequestGate } from "./preview-gate";
 import {
@@ -41,7 +40,6 @@ import {
 import type { DecodedImageInfo } from "../worker/protocol";
 
 const LARGE_EXPORT_SHAPE_LIMIT = 250_000;
-const MEASURE_DEBOUNCE_MS = 180;
 const PREVIEW_DEBOUNCE_MS = 220;
 const SETTINGS_SAVE_DEBOUNCE_MS = 300;
 
@@ -50,6 +48,7 @@ interface OutputPreviewState {
   crop: CropRegion | null;
   width: number;
   height: number;
+  stats: OutputStats;
   key: string;
 }
 
@@ -61,7 +60,7 @@ type PreviewStatus = "idle" | "loading" | "error";
  * 数据流：
  * 文件/拖拽/粘贴 -> Worker 解码（RGBA 与 BitmapImage 留在 Worker）
  * -> 主线程只拿 ImageBitmap 与元数据 -> Canvas 预览
- * -> 设置变化时 Worker 统计 -> 导出时 Worker 调 core.exportSvg -> Blob 保存。
+ * -> 设置变化时 Worker 生成输出预览与统计 -> 导出时 Worker 调 core.exportSvg -> Blob 保存。
  */
 export function App() {
   const adapter = useMemo(() => createBrowserPlatformAdapter(), []);
@@ -72,6 +71,7 @@ export function App() {
   const [outputPreview, setOutputPreview] = useState<OutputPreviewState | null>(null);
   const [previewStatus, setPreviewStatus] = useState<PreviewStatus>("idle");
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [exportIntent, setExportIntent] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [settingsReady, setSettingsReady] = useState(false);
   const [fileSystemAccess] = useState(() => supportsFileSystemAccess());
@@ -79,12 +79,12 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const clientRef = useRef<ConversionWorkerClient | null>(null);
   const loadSequenceRef = useRef(0);
-  const measureSequenceRef = useRef(0);
   const exportTokenRef = useRef(0);
   const dragDepthRef = useRef(0);
   const outputPreviewRef = useRef<OutputPreviewState | null>(null);
   const previewGateRef = useRef<PreviewRequestGate | null>(null);
   const previewCompletedKeyRef = useRef<string | null>(null);
+  const previewTimerRef = useRef(0);
 
   const replaceOutputPreview = useCallback((next: OutputPreviewState | null) => {
     outputPreviewRef.current = next;
@@ -110,7 +110,7 @@ export function App() {
     return clientRef.current;
   }, [replacePreview]);
 
-  const measureKey = measureRequestKey(state.settings, state.crop);
+  const statsKey = statsRequestKey(state.settings, state.crop);
 
   useEffect(() => {
     let active = true;
@@ -161,8 +161,9 @@ export function App() {
 
   const loading = state.loadPhase === "loading";
   const exporting = state.exportState.phase === "running";
-  const canOpen = !loading && !exporting;
-  const canExport = Boolean(state.source) && !loading && !exporting;
+  const previewPaused = exporting || exportIntent;
+  const canOpen = !loading && !exporting && !exportIntent;
+  const canExport = Boolean(state.source) && !loading && !exporting && !exportIntent;
 
   const openFilePicker = useCallback(() => {
     if (!canOpen) {
@@ -210,7 +211,6 @@ export function App() {
       return;
     }
     loadSequenceRef.current += 1;
-    measureSequenceRef.current += 1;
     previewGateRef.current?.invalidate();
     previewCompletedKeyRef.current = null;
     clientRef.current?.resetSource();
@@ -237,51 +237,6 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!state.source) {
-      return;
-    }
-    const client = ensureClient();
-    const options = buildExportOptions(state.settings, state.crop);
-    const requestKey = measureKey;
-    const sequence = measureSequenceRef.current + 1;
-    measureSequenceRef.current = sequence;
-    dispatch({ type: "measure/pending", requestKey });
-
-    const timer = window.setTimeout(() => {
-      client
-        .measure(options)
-        .then((result) => {
-          if (sequence !== measureSequenceRef.current) {
-            return;
-          }
-          dispatch({ type: "measure/ready", result, requestKey });
-        })
-        .catch((error: unknown) => {
-          if (sequence !== measureSequenceRef.current) {
-            return;
-          }
-          if (error instanceof ExportCancelledError) {
-            return;
-          }
-          dispatch({
-            type: "measure/error",
-            message: describeWorkerError(error),
-          });
-        });
-    }, MEASURE_DEBOUNCE_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [
-    ensureClient,
-    measureKey,
-    state.source,
-    state.crop,
-    state.settings.mode,
-    state.settings.tolerance,
-    state.settings.alphaThreshold,
-  ]);
-
-  useEffect(() => {
     const gate = previewGateRef.current ?? new PreviewRequestGate();
     previewGateRef.current = gate;
     const token = gate.next();
@@ -294,7 +249,7 @@ export function App() {
       return;
     }
 
-    if (loading || exporting) {
+    if (loading || previewPaused) {
       // 不在加载/导出期间生成预览；保留最近的输出位图。
       setPreviewStatus((current) =>
         outputPreviewRef.current ? "idle" : current === "error" ? "error" : "idle",
@@ -303,7 +258,7 @@ export function App() {
     }
 
     if (
-      previewCompletedKeyRef.current === measureKey &&
+      previewCompletedKeyRef.current === statsKey &&
       outputPreviewRef.current !== null
     ) {
       setPreviewStatus("idle");
@@ -319,6 +274,7 @@ export function App() {
     const client = ensureClient();
     const options = buildPreviewOptions(state.settings, state.crop);
     const timer = window.setTimeout(() => {
+      previewTimerRef.current = 0;
       client
         .preview(options)
         .then((outcome) => {
@@ -327,13 +283,14 @@ export function App() {
             outcome.bitmap.close();
             return;
           }
-          previewCompletedKeyRef.current = measureKey;
+          previewCompletedKeyRef.current = statsKey;
           replaceOutputPreview({
             bitmap: outcome.bitmap,
             crop: outcome.crop ?? state.crop,
             width: outcome.width,
             height: outcome.height,
-            key: measureKey,
+            stats: outcome.stats,
+            key: statsKey,
           });
           setPreviewStatus("idle");
           setPreviewError(null);
@@ -352,13 +309,19 @@ export function App() {
           setPreviewError(describeWorkerError(error));
         });
     }, PREVIEW_DEBOUNCE_MS);
+    previewTimerRef.current = timer;
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      if (previewTimerRef.current === timer) {
+        window.clearTimeout(timer);
+        previewTimerRef.current = 0;
+      }
+    };
   }, [
     ensureClient,
-    exporting,
+    previewPaused,
     loading,
-    measureKey,
+    statsKey,
     replaceOutputPreview,
     state.crop,
     state.source,
@@ -366,52 +329,42 @@ export function App() {
 
   const handleCancelExport = useCallback(() => {
     exportTokenRef.current += 1;
-    // 取消后当前统计请求会被 Worker 终止；结束 pending，且只保留与当前设置一致的旧结果。
-    measureSequenceRef.current += 1;
     clientRef.current?.cancelExport();
-    dispatch({ type: "measure/reset", currentKey: measureKey });
     dispatch({ type: "export/cancelled" });
     dispatch({ type: "error/clear" });
-  }, [measureKey]);
+  }, []);
   const handleExport = useCallback(async () => {
-    if (!state.source || loading || exporting) {
+    if (!state.source || loading || exporting || exportIntent) {
       return;
     }
-    dispatch({ type: "error/clear" });
-    const client = ensureClient();
-    let options = buildExportOptions(state.settings, state.crop);
-    // 只有与当前设置完全匹配的统计才能用于“颜色过多/大图”确认，避免用过期的估算误导。
-    const measure =
-      state.measure.resultKey === measureKey ? state.measure.result : null;
-
-    if (
-      options.mode === "compact" &&
-      measure !== null &&
-      !measure.exceedsMeasureLimit &&
-      measure.colorCount === null
-    ) {
-      const switchToStrict = window.confirm(
-        "这张图的颜色超过 2048 种，紧凑路径不一定更小。\n是否改用严格 rect 模式导出？",
-      );
-      if (!switchToStrict) {
-        return;
-      }
-      options = { ...options, mode: "strict", tolerance: 0 };
+    // 导出优先：撤销尚未开始的预览；已经在执行的预览无法抢占，其响应会因 token
+    // 过期被丢弃。保存位置选择期间也不启动新的预览。
+    previewGateRef.current?.invalidate();
+    if (previewTimerRef.current !== 0) {
+      window.clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = 0;
     }
+    setExportIntent(true);
+    try {
+      dispatch({ type: "error/clear" });
+      const client = ensureClient();
+      const options = buildExportOptions(state.settings, state.crop);
+      // 导出确认只使用当前输出预览同一次生成的 stats。
+      const stats =
+        outputPreviewRef.current?.key === statsKey
+          ? outputPreviewRef.current.stats
+          : null;
 
-    const itemCount = measure?.shapeCount ?? state.source.opaqueCount;
-    if (itemCount > LARGE_EXPORT_SHAPE_LIMIT) {
-      const estimate = measure?.estimatedBytes;
-      const estimatedText =
-        estimate === null || estimate === undefined ? "" : `，预计约 ${formatBytes(estimate)}`;
-      const confirmed = window.confirm(
-        `本次最多生成 ${formatInteger(itemCount)} 个图形${estimatedText}。\n` +
-          "大图导出可能需要较长时间，SVG 文件也会很大。继续导出？",
-      );
-      if (!confirmed) {
-        return;
+      if (stats && stats.shapeCount > LARGE_EXPORT_SHAPE_LIMIT) {
+        const confirmed = window.confirm(
+          `本次最多生成 ${formatInteger(stats.shapeCount)} 个图形，` +
+            `预览体积 ${formatBytes(stats.byteSize)}。\n` +
+            "大图导出可能需要较长时间，SVG 文件也会很大。继续导出？",
+        );
+        if (!confirmed) {
+          return;
+        }
       }
-    }
 
     const suggestedName = suggestSvgFileName(state.source.sourceName);
     let target: SvgSaveTarget;
@@ -480,7 +433,10 @@ export function App() {
       }
       dispatch({ type: "export/error", message: describeWorkerError(error) });
     }
-  }, [ensureClient, exporting, loading, state]);
+    } finally {
+      setExportIntent(false);
+    }
+  }, [ensureClient, exportIntent, exporting, loading, state, statsKey]);
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent): void => {
@@ -598,19 +554,14 @@ export function App() {
   };
 
   const source = state.source;
-  const measure = state.measure.result;
-  const counts = effectiveCountsFor(
-    source,
-    measure,
-    state.settings.alphaThreshold,
-    state.crop !== null,
-  );
-  const measurePending = state.measure.status === "pending";
-  const measureError =
-    state.measure.status === "error" ? state.measure.message : null;
-  // 统计面板只使用与当前统计键一致的结果，避免同屏出现阈值/模式不匹配的旧数字。
-  const statsMeasure =
-    measure && state.measure.resultKey === measureKey ? measure : null;
+  // 统计/输出只来自当前 key 的预览；设置变化后的旧结果在 render 阶段即被隐藏。
+  const currentOutput =
+    outputPreview && outputPreview.key === statsKey ? outputPreview : null;
+  const currentStats = currentOutput?.stats ?? null;
+  const counts = countsFromStats(currentStats);
+  const statsPending =
+    Boolean(source) && currentStats === null && previewStatus !== "error";
+  const statsError = previewStatus === "error" ? previewError : null;
   const suggestedName = useMemo(
     () => (source ? suggestSvgFileName(source.sourceName) : "pixel2svg.svg"),
     [source],
@@ -638,17 +589,15 @@ export function App() {
     const cropSuffix = state.crop
       ? ` · 裁剪 ${formatDimensions(state.crop.width, state.crop.height)}`
       : "";
-    if (measureError) {
-      return `统计失败：${measureError}`;
+    if (statsError) {
+      return `统计失败：${statsError}`;
     }
     if (counts) {
       return `已载入 ${formatDimensions(source.width, source.height)} · ${formatInteger(
         counts.opaqueCount,
       )} 个待翻译像素${alphaSuffix}${cropSuffix}`;
     }
-    return measurePending
-      ? `已载入 ${formatDimensions(source.width, source.height)}${cropSuffix} · 正在按 Alpha 阈值统计…`
-      : `已载入 ${formatDimensions(source.width, source.height)}${cropSuffix} · 统计待更新`;
+    return `已载入 ${formatDimensions(source.width, source.height)}${cropSuffix} · 统计中…`;
   })();
 
   const statusTone = state.error
@@ -682,10 +631,10 @@ export function App() {
               source={source}
               crop={state.crop}
               counts={counts}
-              countsPending={measurePending}
-              countsFailed={measureError !== null}
+              countsPending={statsPending}
+              countsFailed={statsError !== null}
               loading={loading}
-              busy={loading || exporting}
+              busy={loading || previewPaused}
               error={state.error}
               onOpen={openFilePicker}
               onClear={handleClear}
@@ -696,11 +645,10 @@ export function App() {
               onChange={(patch) => dispatch({ type: "settings/patch", patch })}
               source={source}
               crop={state.crop}
-              measure={statsMeasure}
-              counts={counts}
-              measurePending={measurePending}
-              measureError={measureError}
-              disabled={exporting}
+              stats={currentStats}
+              statsPending={statsPending}
+              statsError={statsError}
+              disabled={previewPaused}
             />
             <ExportCard
               suggestedName={suggestedName}
@@ -712,14 +660,14 @@ export function App() {
               }}
               onCancel={handleCancelExport}
               supportsFileSystemAccess={fileSystemAccess}
-              estimatedBytes={statsMeasure?.estimatedBytes ?? null}
+              outputBytes={currentStats?.byteSize ?? null}
             />
           </aside>
 
           <PreviewCanvas
             bitmap={preview}
-            outputBitmap={outputPreview?.bitmap ?? null}
-            outputCrop={outputPreview?.crop ?? null}
+            outputBitmap={currentOutput?.bitmap ?? null}
+            outputCrop={currentOutput?.crop ?? null}
             previewStatus={previewStatus}
             previewError={previewError}
             width={source?.width ?? 0}
@@ -731,7 +679,7 @@ export function App() {
             crop={state.crop}
             cropMode={state.cropMode}
             alphaThreshold={state.settings.alphaThreshold}
-            busy={loading || exporting}
+            busy={loading || previewPaused}
             onGridChange={(grid) => dispatch({ type: "settings/patch", patch: { grid } })}
             onCropChange={handleCropChange}
             onCropModeChange={handleCropModeChange}

@@ -25,7 +25,7 @@ export const MODE_META: Record<PixelMode, ModeMeta> = {
   compact: {
     label: "紧凑 path",
     rule: "1 像素 → 1 个 path 子方格",
-    countLabel: "正方形",
+    countLabel: "颜色 path",
     alphaLabel: "透明 / 半透明",
     note: () => "每色一条 path · 像素仍为 1×1 方格 · 文件更小",
   },

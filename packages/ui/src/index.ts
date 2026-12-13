@@ -18,7 +18,7 @@ export type { StatsPanelProps } from "./components/StatsPanel";
 export type {
   CropRegion,
   ExportSummary,
-  MeasureSummary,
+  OutputStats,
   SourceImageSummary,
 } from "./types";
 export {
@@ -39,12 +39,12 @@ export {
   isAlphaIgnored,
 } from "./runtime/pixels";
 export type { PixelDescription, PixelSample } from "./runtime/pixels";
-export { effectiveCountsFor } from "./runtime/counts";
+export { countsFromStats } from "./runtime/counts";
 export type { EffectiveCounts } from "./runtime/counts";
 
-export { estimateSvgBytes } from "./runtime/estimate";
-export type { SvgSizeEstimateInput } from "./runtime/estimate";
 export { exportButtonLabel } from "./runtime/labels";
+export { outputShapeCount } from "./runtime/stats";
+export type { SvgShapeCounts } from "./runtime/stats";
 export { formatAlphaPercent, formatBytes, formatDimensions, formatElapsed, formatInteger } from "./runtime/format";
 export { MODE_META, describeMode } from "./runtime/modes";
 export type { ModeMeta } from "./runtime/modes";
@@ -52,7 +52,7 @@ export {
   buildExportOptions,
   buildPreviewOptions,
   DEFAULT_OUTPUT_SETTINGS,
-  measureRequestKey,
+  statsRequestKey,
   modeUsesTolerance,
   normalizeOutputSettings,
   toSettingsRecord,

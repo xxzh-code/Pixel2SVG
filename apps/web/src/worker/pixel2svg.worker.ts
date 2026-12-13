@@ -1,34 +1,26 @@
 import {
   applyAlphaThreshold,
   countAlpha,
-  countMergedRectangles,
-  countVisibleColors,
   cropBitmap,
   exportSvg,
-  MAX_COMPACT_COLORS,
-  measureOutlineRegions,
 } from "@pixel2svg/core";
 import type { BitmapImage, ExportOptions } from "@pixel2svg/core";
 import { decodeImageBytes, WEB_MAX_PIXELS } from "@pixel2svg/platform/browser";
 import type { DecodedImage } from "@pixel2svg/platform/browser";
 import { cropKey } from "@pixel2svg/ui/runtime/crop";
-import { estimateSvgBytes } from "@pixel2svg/ui/runtime/estimate";
+import { outputShapeCount } from "@pixel2svg/ui/runtime/stats";
 import {
   createFailedResponse,
   isWorkerRequest,
   type DecodedImageInfo,
-  type ExportRequestOptions,
   type ExportStats,
-  type MeasureResult,
+  type PreviewRequestOptions,
+  type PreviewStats,
   type WorkerDecodeRequest,
   type WorkerExportRequest,
-  type WorkerMeasureRequest,
   type WorkerPreviewRequest,
   type WorkerResponse,
 } from "./protocol";
-
-/** 与 v1.5 一致：超过 250 万像素时 merged/outline 不在界面预统计，导出时再算。 */
-const MEASURE_PIXEL_LIMIT = 2_500_000;
 
 /** 进度回包的最小间隔，避免大量 postMessage 拖慢导出。 */
 const PROGRESS_INTERVAL_MS = 60;
@@ -47,7 +39,7 @@ const scope = self as unknown as WorkerScopeLike;
 let sourceBitmap: BitmapImage | null = null;
 let sourceInfo: DecodedImageInfo | null = null;
 /** 裁剪 + alpha 阈值后的统计缓存；key 同时包含两者，避免跨选区复用。 */
-let measureCache: { key: string; image: BitmapImage } | null = null;
+let statsImageCache: { key: string; image: BitmapImage } | null = null;
 
 function post(response: WorkerResponse, transfer?: Transferable[]): void {
   if (transfer && transfer.length > 0) {
@@ -60,20 +52,20 @@ function post(response: WorkerResponse, transfer?: Transferable[]): void {
 function clearSource(): void {
   sourceBitmap = null;
   sourceInfo = null;
-  measureCache = null;
+  statsImageCache = null;
 }
 
 /**
  * 统计使用的有效图像：先裁剪，再应用 Alpha 阈值，顺序与 core `exportSvg` 一致。
  * 缓存 key 同时包含 crop 和阈值，切换选区不会拿到旧图像。
  */
-function measureImage(
+function effectiveImageForStats(
   image: BitmapImage,
-  options: ExportRequestOptions,
+  options: PreviewRequestOptions,
 ): BitmapImage {
   const key = `${cropKey(options.crop)}|${options.alphaThreshold}`;
-  if (measureCache && measureCache.key === key) {
-    return measureCache.image;
+  if (statsImageCache && statsImageCache.key === key) {
+    return statsImageCache.image;
   }
 
   let working = image;
@@ -89,7 +81,7 @@ function measureImage(
   if (options.alphaThreshold > 0) {
     working = applyAlphaThreshold(working, options.alphaThreshold);
   }
-  measureCache = { key, image: working };
+  statsImageCache = { key, image: working };
   return working;
 }
 
@@ -118,7 +110,7 @@ function buildExportStats(
 async function handleDecode(request: WorkerDecodeRequest): Promise<void> {
   const previousBitmap = sourceBitmap;
   const previousInfo = sourceInfo;
-  const previousMeasureCache = measureCache;
+  const previousStatsImageCache = statsImageCache;
   let decoded: DecodedImage | null = null;
   let bitmapTransferred = false;
   try {
@@ -143,7 +135,7 @@ async function handleDecode(request: WorkerDecodeRequest): Promise<void> {
       translucentCount,
     };
     sourceBitmap = image;
-    measureCache = null;
+    statsImageCache = null;
     sourceInfo = {
       width: image.width,
       height: image.height,
@@ -175,7 +167,7 @@ async function handleDecode(request: WorkerDecodeRequest): Promise<void> {
     // 失败时恢复上一张成功解码的位图（包括 postMessage 失败的情况）。
     sourceBitmap = previousBitmap;
     sourceInfo = previousInfo;
-    measureCache = previousMeasureCache;
+    statsImageCache = previousStatsImageCache;
     post(createFailedResponse(request.requestId, error));
   }
 }
@@ -222,107 +214,16 @@ function handleExport(request: WorkerExportRequest): void {
   }
 }
 
-function measureShape(
-  image: BitmapImage,
-  options: ExportRequestOptions,
-): MeasureResult {
-  const pixelCount = image.width * image.height;
-  const result: MeasureResult = {
-    pixelCount,
-    opaqueCount: image.opaqueCount,
-    translucentCount: image.translucentCount,
-    alphaThreshold: options.alphaThreshold,
-    shapeCount: null,
-    colorCount: null,
-    pathChars: 0,
-    estimatedBytes: null,
-    exceedsMeasureLimit: false,
-  };
-
-  if (
-    (options.mode === "merged" || options.mode === "outline") &&
-    pixelCount > MEASURE_PIXEL_LIMIT
-  ) {
-    result.exceedsMeasureLimit = true;
-    return result;
-  }
-
-  if (options.mode === "compact") {
-    const colorCount = countVisibleColors(image, MAX_COMPACT_COLORS + 1);
-    result.colorCount =
-      colorCount !== null && colorCount <= MAX_COMPACT_COLORS ? colorCount : null;
-    result.shapeCount = image.opaqueCount;
-    if (result.colorCount !== null) {
-      result.estimatedBytes = estimateSvgBytes({
-        mode: "compact",
-        opaqueCount: image.opaqueCount,
-        translucentCount: image.translucentCount,
-        colorCount: result.colorCount,
-      });
-    }
-    return result;
-  }
-
-  if (options.mode === "merged") {
-    const count = countMergedRectangles(image, options.tolerance);
-    result.shapeCount = count;
-    result.estimatedBytes = estimateSvgBytes({
-      mode: "merged",
-      opaqueCount: image.opaqueCount,
-      translucentCount: image.translucentCount,
-      shapeCount: count,
-    });
-    return result;
-  }
-
-  if (options.mode === "outline") {
-    const measured = measureOutlineRegions(image, options.tolerance);
-    result.shapeCount = measured.regionCount;
-    result.pathChars = measured.pathChars;
-    result.estimatedBytes = estimateSvgBytes({
-      mode: "outline",
-      opaqueCount: image.opaqueCount,
-      translucentCount: image.translucentCount,
-      shapeCount: measured.regionCount,
-      pathChars: measured.pathChars,
-    });
-    return result;
-  }
-
-  result.shapeCount = image.opaqueCount;
-  result.estimatedBytes = estimateSvgBytes({
-    mode: "strict",
-    opaqueCount: image.opaqueCount,
-    translucentCount: image.translucentCount,
-  });
-  return result;
-}
-
-function handleMeasure(request: WorkerMeasureRequest): void {
-  try {
-    if (!sourceBitmap) {
-      throw new Error("尚未载入图片，无法统计。");
-    }
-    if (!sourceInfo) {
-      throw new Error("图片信息缺失，无法统计。");
-    }
-    const image = measureImage(sourceBitmap, request.options);
-    post({
-      type: "measured",
-      requestId: request.requestId,
-      result: measureShape(image, request.options),
-    });
-  } catch (error) {
-    post(createFailedResponse(request.requestId, error));
-  }
-}
-
 /**
- * 用与导出相同的 geometry/颜色选项生成 SVG，再尽量在 Worker 内光栅化。
+ * 用与导出相同的 geometry/颜色选项生成 SVG 与统计，再尽量在 Worker 内光栅化。
  *
- * scale 固定为 1：预览位图对应原图像素坐标，主线程再按 view 变换绘制。
- * 若 Worker 不支持 SVG 光栅化，则回传 SVG 字节交给主线程处理；不会静默
- * 回退为原图。
+ * stats 与 SVG 来自同一次 exportSvg：
+ * - shapeCount：strict/merged=rectCount，compact=colorPaths，outline=区域数；
+ * - opaque/translucent：裁剪 + Alpha 阈值后的有效图像计数；
+ * - byteSize：SVG 的实际 UTF-8 字节数。
+ *
+ * scale 固定为 1；若 Worker 不支持 SVG 光栅化，则回传 SVG 字节交给主线程处理，
+ * 不会静默回退为原图。
  */
 async function handlePreview(request: WorkerPreviewRequest): Promise<void> {
   const start = performance.now();
@@ -331,11 +232,25 @@ async function handlePreview(request: WorkerPreviewRequest): Promise<void> {
       throw new Error("尚未载入图片，无法生成预览。");
     }
 
-    const result = exportSvg(sourceBitmap, {
-      ...request.options,
+    const effective = effectiveImageForStats(sourceBitmap, request.options);
+    // 直接用裁剪 + Alpha 阈值后的有效图像生成 SVG：统计计数与 SVG 出自同一张
+    // 图像，避免再走一次 crop/threshold 造成口径或内存开销不一致。
+    const result = exportSvg(effective, {
+      mode: request.options.mode,
+      tolerance: request.options.tolerance,
+      alphaThreshold: 0,
       scale: 1,
     });
     const svgBytes = new TextEncoder().encode(result.svg);
+    const stats: PreviewStats = {
+      width: effective.width,
+      height: effective.height,
+      pixelCount: effective.width * effective.height,
+      opaqueCount: effective.opaqueCount,
+      translucentCount: effective.translucentCount,
+      shapeCount: outputShapeCount(request.options.mode, result),
+      byteSize: svgBytes.byteLength,
+    };
     const elapsedMs = performance.now() - start;
 
     if (typeof createImageBitmap === "function") {
@@ -355,6 +270,7 @@ async function handlePreview(request: WorkerPreviewRequest): Promise<void> {
               bitmap,
               width: result.width,
               height: result.height,
+              stats,
               elapsedMs,
               ...(request.options.crop ? { crop: request.options.crop } : {}),
             },
@@ -376,6 +292,7 @@ async function handlePreview(request: WorkerPreviewRequest): Promise<void> {
         svgBytes: svgBuffer,
         width: result.width,
         height: result.height,
+        stats,
         elapsedMs,
         ...(request.options.crop ? { crop: request.options.crop } : {}),
       },
@@ -398,9 +315,6 @@ scope.addEventListener("message", (event) => {
       break;
     case "export":
       handleExport(request);
-      break;
-    case "measure":
-      handleMeasure(request);
       break;
     case "preview":
       void handlePreview(request);

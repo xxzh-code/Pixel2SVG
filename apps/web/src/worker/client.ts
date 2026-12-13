@@ -2,8 +2,8 @@ import type {
   DecodedImageInfo,
   ExportRequestOptions,
   ExportStats,
-  MeasureResult,
   PreviewRequestOptions,
+  PreviewStats,
   WorkerRequest,
   WorkerResponse,
 } from "./protocol";
@@ -35,12 +35,13 @@ export interface ExportOutcome {
   elapsedMs: number;
 }
 
-/** 实际输出预览：光栅化后的位图 + 它对应的裁剪位置。 */
+/** 实际输出预览：光栅化后的位图 + 同一次 SVG 的统计。 */
 export interface PreviewOutcome {
   bitmap: ImageBitmap;
   width: number;
   height: number;
   elapsedMs: number;
+  stats: PreviewStats;
   crop?: CropRegion;
 }
 
@@ -247,11 +248,6 @@ export class ConversionWorkerClient {
         });
         break;
       }
-      case "measured": {
-        this.pending.delete(response.requestId);
-        pending?.resolve(response.result);
-        break;
-      }
       case "previewed": {
         this.pending.delete(response.requestId);
         if (!pending) {
@@ -277,6 +273,7 @@ export class ConversionWorkerClient {
             width: response.width,
             height: response.height,
             elapsedMs: response.elapsedMs,
+            stats: response.stats,
             ...(response.crop ? { crop: response.crop } : {}),
           } satisfies PreviewOutcome);
         } catch (error) {
@@ -435,27 +432,11 @@ export class ConversionWorkerClient {
     });
   }
 
-  /** 统计形状数量/预计体积；大图在 Worker 内会跳过 merged/outline 统计。 */
-  async measure(options: ExportRequestOptions): Promise<MeasureResult> {
-    this.ensureUsable();
-    await this.ensureDecoded();
-    const worker = this.spawnWorker();
-    const requestId = this.nextRequestId();
-    return new Promise<MeasureResult>((resolve, reject) => {
-      this.pending.set(requestId, {
-        resolve: (value) => resolve(value as MeasureResult),
-        reject,
-      });
-      const request: WorkerRequest = { type: "measure", requestId, options };
-      worker.postMessage(request);
-    });
-  }
-
   /**
    * 生成“实际输出”预览。
    *
    * Worker 用与导出相同的 mode/tolerance/alpha/crop 调 core exportSvg（scale=1），
-   * 再把 SVG 光栅化为 ImageBitmap；失败时由主线程 rasterize 或抛错。
+   * 同时返回该 SVG 的统计与字节数，再把 SVG 光栅化为 ImageBitmap。
    */
   async preview(options: PreviewRequestOptions): Promise<PreviewOutcome> {
     this.ensureUsable();

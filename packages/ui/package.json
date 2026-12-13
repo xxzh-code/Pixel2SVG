@@ -17,6 +17,10 @@
       "types": "./src/runtime/crop.ts",
       "default": "./src/runtime/crop.ts"
     },
+    "./runtime/stats": {
+      "types": "./src/runtime/stats.ts",
+      "default": "./src/runtime/stats.ts"
+    },
     "./styles/app.css": "./src/styles/app.css"
   },
   "scripts": {

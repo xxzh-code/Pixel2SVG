@@ -9,7 +9,7 @@ import {
   formatDimensions,
   formatElapsed,
   formatInteger,
-  measureRequestKey,
+  statsRequestKey,
   modeUsesTolerance,
   normalizeOutputSettings,
   toSettingsRecord,
@@ -114,7 +114,7 @@ describe("output settings", () => {
     });
   });
 
-  it("keys stats only by fields that affect measurement", () => {
+  it("keys stats only by fields that affect the output preview", () => {
     const base = {
       mode: "merged" as const,
       tolerance: 8,
@@ -122,13 +122,13 @@ describe("output settings", () => {
       scale: 1,
       grid: true,
     };
-    expect(measureRequestKey(base)).toBe("merged|8|3|full");
-    expect(measureRequestKey({ ...base, scale: 4, grid: false })).toBe(
+    expect(statsRequestKey(base)).toBe("merged|8|3|full");
+    expect(statsRequestKey({ ...base, scale: 4, grid: false })).toBe(
       "merged|8|3|full",
     );
-    expect(measureRequestKey({ ...base, mode: "strict" })).toBe("strict|0|3|full");
+    expect(statsRequestKey({ ...base, mode: "strict" })).toBe("strict|0|3|full");
     expect(
-      measureRequestKey(base, { x: 10, y: 20, width: 30, height: 40 }),
+      statsRequestKey(base, { x: 10, y: 20, width: 30, height: 40 }),
     ).toBe("merged|8|3|10,20,30,40");
   });
 

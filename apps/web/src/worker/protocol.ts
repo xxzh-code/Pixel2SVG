@@ -42,23 +42,18 @@ export type ExportRequestOptions = Pick<
   crop?: CropRegion;
 };
 
-/** Worker 统计结果，用于界面上的数量与体积估算。 */
-export interface MeasureResult {
+/** 预览请求一次性返回的实际输出统计；全部来自同一次 exportSvg。 */
+export interface PreviewStats {
+  /** 裁剪 + Alpha 阈值后的有效图像尺寸。 */
+  width: number;
+  height: number;
   pixelCount: number;
   opaqueCount: number;
   translucentCount: number;
-  /** 本次统计应用的 Alpha 阈值；用于确认计数与当前设置一致。 */
-  alphaThreshold: number;
-  /** strict/compact 为像素数，merged 为矩形数，outline 为区域数；拿不到时 null。 */
-  shapeCount: number | null;
-  /** compact 的颜色数；null 表示超过上限或当前模式不适用。 */
-  colorCount: number | null;
-  /** outline 的 path 字符数；其他模式为 0。 */
-  pathChars: number;
-  /** 预计字节数；null 表示“导出时算”或颜色过多。 */
-  estimatedBytes: number | null;
-  /** 大图跳过 merged/outline 统计，导出时再算。 */
-  exceedsMeasureLimit: boolean;
+  /** strict/merged 为 rectCount，compact 为 colorPaths，outline 为区域数。 */
+  shapeCount: number;
+  /** 预览 SVG 的实际 UTF-8 字节数。 */
+  byteSize: number;
 }
 
 /** 导出完成后返回的实际统计。 */
@@ -85,13 +80,6 @@ export interface WorkerExportRequest {
   options: ExportRequestOptions;
 }
 
-export interface WorkerMeasureRequest {
-  type: "measure";
-  requestId: number;
-  options: ExportRequestOptions;
-}
-
-/** 生成“实际输出”预览；不包含 scale，Worker 固定 scale=1。 */
 export interface WorkerPreviewRequest {
   type: "preview";
   requestId: number;
@@ -106,7 +94,6 @@ export interface WorkerResetRequest {
 export type WorkerRequest =
   | WorkerDecodeRequest
   | WorkerExportRequest
-  | WorkerMeasureRequest
   | WorkerPreviewRequest
   | WorkerResetRequest;
 
@@ -133,12 +120,6 @@ export interface WorkerExportedResponse {
   elapsedMs: number;
 }
 
-export interface WorkerMeasuredResponse {
-  type: "measured";
-  requestId: number;
-  result: MeasureResult;
-}
-
 /**
  * 预览生成结果。
  *
@@ -152,6 +133,8 @@ export interface WorkerPreviewedResponse {
   svgBytes?: ArrayBuffer;
   width: number;
   height: number;
+  /** 同一次 exportSvg 的统计（形状/透明计数/实际字节数）。 */
+  stats: PreviewStats;
   elapsedMs: number;
   crop?: CropRegion;
 }
@@ -174,7 +157,6 @@ export type WorkerResponse =
   | WorkerDecodedResponse
   | WorkerExportProgressResponse
   | WorkerExportedResponse
-  | WorkerMeasuredResponse
   | WorkerPreviewedResponse
   | WorkerFailedResponse
   | WorkerCancelledResponse;
@@ -269,7 +251,6 @@ export function isWorkerRequest(value: unknown): value is WorkerRequest {
         isSourceFileMeta(value.file)
       );
     case "export":
-    case "measure":
       return isRequestId(value.requestId) && isExportRequestOptions(value.options);
     case "preview":
       return isRequestId(value.requestId) && isPreviewRequestOptions(value.options);
@@ -309,19 +290,16 @@ function isExportStats(value: unknown): value is ExportStats {
   );
 }
 
-function isMeasureResult(value: unknown): value is MeasureResult {
+function isPreviewStats(value: unknown): value is PreviewStats {
   return (
     isRecord(value) &&
+    isPositiveInteger(value.width) &&
+    isPositiveInteger(value.height) &&
     isPositiveInteger(value.pixelCount) &&
     isNonNegativeInteger(value.opaqueCount) &&
     isNonNegativeInteger(value.translucentCount) &&
-    isNonNegativeInteger(value.alphaThreshold) &&
-    value.alphaThreshold <= MAX_ALPHA_THRESHOLD &&
-    (value.shapeCount === null || isNonNegativeInteger(value.shapeCount)) &&
-    (value.colorCount === null || isNonNegativeInteger(value.colorCount)) &&
-    isNonNegativeInteger(value.pathChars) &&
-    (value.estimatedBytes === null || isNonNegativeInteger(value.estimatedBytes)) &&
-    typeof value.exceedsMeasureLimit === "boolean"
+    isNonNegativeInteger(value.shapeCount) &&
+    isPositiveInteger(value.byteSize)
   );
 }
 
@@ -336,8 +314,6 @@ export function isWorkerResponse(value: unknown): value is WorkerResponse {
       return isNonNegativeInteger(value.done) && isNonNegativeInteger(value.total);
     case "exported":
       return value.svgBytes instanceof ArrayBuffer && isExportStats(value.stats);
-    case "measured":
-      return isMeasureResult(value.result);
     case "previewed": {
       const hasBitmap = isRecord(value.bitmap);
       const hasSvg = value.svgBytes instanceof ArrayBuffer;
@@ -345,6 +321,7 @@ export function isWorkerResponse(value: unknown): value is WorkerResponse {
         (hasBitmap || hasSvg) &&
         isPositiveInteger(value.width) &&
         isPositiveInteger(value.height) &&
+        isPreviewStats(value.stats) &&
         isNonNegativeFiniteNumber(value.elapsedMs) &&
         (value.crop === undefined || isCropRegion(value.crop))
       );

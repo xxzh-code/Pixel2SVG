@@ -11,7 +11,8 @@ export interface ExportCardProps {
   onExport: () => void;
   onCancel: () => void;
   supportsFileSystemAccess: boolean;
-  estimatedBytes: number | null;
+  /** 输出预览 SVG 的实际字节数；null 表示统计尚未完成。 */
+  outputBytes: number | null;
 }
 
 function toneForPhase(phase: ExportSummary["phase"]): string {
@@ -36,7 +37,7 @@ export function ExportCard({
   onExport,
   onCancel,
   supportsFileSystemAccess,
-  estimatedBytes,
+  outputBytes,
 }: ExportCardProps) {
   const running = exportState.phase === "running";
   const percent = Math.round(exportState.progress * 100);
@@ -93,10 +94,10 @@ export function ExportCard({
         </p>
       ) : null}
 
-      {hasSource && estimatedBytes !== null && estimatedBytes >= 20 * 1024 * 1024 ? (
+      {hasSource && outputBytes !== null && outputBytes >= 20 * 1024 * 1024 ? (
         <p className="export-warning">
-          预计体积 {formatBytes(estimatedBytes)}
-          {estimatedBytes >= 1024 * 1024 * 1024
+          当前预览体积 {formatBytes(outputBytes)}
+          {outputBytes >= 1024 * 1024 * 1024
             ? "，浏览器可能无法一次生成这么大的字符串；建议改用合并块或轮廓。"
             : "，生成和保存会花一些时间。"}
         </p>
@@ -104,7 +105,7 @@ export function ExportCard({
 
       <p className="export-note">
         {hasSource
-          ? "纯本地生成 · 不上传图片 · 完成后显示实际体积"
+          ? "纯本地生成 · 不上传图片 · 预览体积为当前输出的实际 SVG 字节数"
           : "纯本地生成 · 不上传图片 · 支持 PNG / JPEG / WebP / GIF / BMP"}
       </p>
     </Card>

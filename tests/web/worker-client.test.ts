@@ -35,6 +35,16 @@ const stats: ExportStats = {
   byteLength: 4096,
 };
 
+const previewStats = {
+  width: 20,
+  height: 10,
+  pixelCount: 200,
+  opaqueCount: 150,
+  translucentCount: 2,
+  shapeCount: 12,
+  byteSize: 777,
+};
+
 const options: ExportRequestOptions = {
   mode: "strict",
   tolerance: 0,
@@ -353,6 +363,7 @@ describe("ConversionWorkerClient", () => {
       bitmap: output.bitmap,
       width: 20,
       height: 10,
+      stats: previewStats,
       elapsedMs: 7,
       crop: previewOptions.crop,
     });
@@ -362,6 +373,7 @@ describe("ConversionWorkerClient", () => {
       width: 20,
       height: 10,
       elapsedMs: 7,
+      stats: previewStats,
       crop: previewOptions.crop,
     });
     client.dispose();
@@ -401,6 +413,7 @@ describe("ConversionWorkerClient", () => {
       svgBytes: new TextEncoder().encode("<svg/>").buffer,
       width: 48,
       height: 36,
+      stats: { ...previewStats, width: 48, height: 36, pixelCount: 1728 },
       elapsedMs: 3,
     });
 
@@ -409,6 +422,7 @@ describe("ConversionWorkerClient", () => {
       width: 48,
       height: 36,
       elapsedMs: 3,
+      stats: { ...previewStats, width: 48, height: 36, pixelCount: 1728 },
     });
     client.dispose();
   });

@@ -1,19 +1,8 @@
-import type { MeasureResult } from "../../worker/protocol";
 import type { DecodedImageInfo } from "../../worker/protocol";
-import { DEFAULT_OUTPUT_SETTINGS, measureRequestKey } from "@pixel2svg/ui";
+import { DEFAULT_OUTPUT_SETTINGS } from "@pixel2svg/ui";
 import type { CropRegion, OutputSettings } from "@pixel2svg/ui";
 
 export type LoadPhase = "empty" | "loading" | "ready" | "error";
-
-export interface MeasureViewState {
-  status: "idle" | "pending" | "ready" | "error";
-  result: MeasureResult | null;
-  message: string | null;
-  /** 最近一次请求对应的模式/容差/阈值，界面可据此判断是否过期。 */
-  requestKey: string | null;
-  /** 当前 result 对应的请求 key；与 settings 不一致时说明统计结果已过期。 */
-  resultKey: string | null;
-}
 
 export interface ExportViewState {
   phase: "idle" | "running" | "done" | "cancelled" | "error";
@@ -35,7 +24,6 @@ export interface AppState {
   loadPhase: LoadPhase;
   /** 加载或 Worker 级错误；显示后不自动消失，下一次成功操作时清除。 */
   error: string | null;
-  measure: MeasureViewState;
   exportState: ExportViewState;
 }
 
@@ -49,10 +37,6 @@ export type AppAction =
   | { type: "source/loaded"; source: DecodedImageInfo }
   | { type: "source/load-error"; message: string }
   | { type: "source/cleared" }
-  | { type: "measure/pending"; requestKey: string }
-  | { type: "measure/ready"; result: MeasureResult; requestKey: string }
-  | { type: "measure/error"; message: string }
-  | { type: "measure/reset"; currentKey: string }
   | { type: "export/start" }
   | { type: "export/progress"; progress: number }
   | {
@@ -65,14 +49,6 @@ export type AppAction =
   | { type: "export/error"; message: string }
   | { type: "error/set"; message: string }
   | { type: "error/clear" };
-
-const IDLE_MEASURE: MeasureViewState = {
-  status: "idle",
-  result: null,
-  message: null,
-  requestKey: null,
-  resultKey: null,
-};
 
 const IDLE_EXPORT: ExportViewState = {
   phase: "idle",
@@ -92,7 +68,6 @@ export function createInitialAppState(
     cropMode: false,
     loadPhase: "empty",
     error: null,
-    measure: { ...IDLE_MEASURE },
     exportState: { ...IDLE_EXPORT },
   };
 }
@@ -109,21 +84,9 @@ export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case "settings/patch": {
       const settings = { ...state.settings, ...action.patch };
-      const measureAffected =
-        measureRequestKey(settings) !== measureRequestKey(state.settings);
       return {
         ...state,
         settings,
-        // 模式/有效容差/Alpha 变化后旧统计不再可信，立即清空，避免一帧旧数字。
-        measure: measureAffected
-          ? {
-              status: "pending",
-              result: null,
-              message: null,
-              requestKey: null,
-              resultKey: null,
-            }
-          : state.measure,
         // 旧的“已导出”提示对新设置不再成立，回到 idle。
         exportState:
           state.exportState.phase === "running"
@@ -139,13 +102,6 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         crop: action.crop,
         cropMode: true,
-        measure: {
-          status: "pending",
-          result: null,
-          message: null,
-          requestKey: null,
-          resultKey: null,
-        },
         exportState: { ...IDLE_EXPORT },
       };
 
@@ -161,15 +117,6 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         crop: null,
         cropMode: action.exitMode ? false : state.cropMode,
-        measure: cropChanged
-          ? {
-              status: "pending",
-              result: null,
-              message: null,
-              requestKey: null,
-              resultKey: null,
-            }
-          : state.measure,
         exportState: cropChanged ? { ...IDLE_EXPORT } : state.exportState,
       };
     }
@@ -189,7 +136,6 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         cropMode: false,
         loadPhase: "ready",
         error: null,
-        measure: { ...IDLE_MEASURE },
         exportState: { ...IDLE_EXPORT },
       };
 
@@ -208,62 +154,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         cropMode: false,
         loadPhase: "empty",
         error: null,
-        measure: { ...IDLE_MEASURE },
         exportState: { ...IDLE_EXPORT },
       };
-
-    case "measure/pending": {
-      // 新 key 的统计开始时，不保留不匹配的旧结果。
-      const keepResult =
-        state.measure.result !== null && state.measure.resultKey === action.requestKey;
-      return {
-        ...state,
-        measure: {
-          status: "pending",
-          result: keepResult ? state.measure.result : null,
-          message: null,
-          requestKey: action.requestKey,
-          resultKey: keepResult ? state.measure.resultKey : null,
-        },
-      };
-    }
-
-    case "measure/ready":
-      return {
-        ...state,
-        measure: {
-          status: "ready",
-          result: action.result,
-          message: null,
-          requestKey: action.requestKey,
-          resultKey: action.requestKey,
-        },
-      };
-
-    case "measure/error":
-      return {
-        ...state,
-        measure: {
-          ...state.measure,
-          status: "error",
-          message: action.message,
-        },
-      };
-
-    case "measure/reset": {
-      const keepResult =
-        state.measure.result !== null && state.measure.resultKey === action.currentKey;
-      return {
-        ...state,
-        measure: {
-          status: "idle",
-          result: keepResult ? state.measure.result : null,
-          message: null,
-          requestKey: null,
-          resultKey: keepResult ? state.measure.resultKey : null,
-        },
-      };
-    }
 
     case "export/start":
       return {

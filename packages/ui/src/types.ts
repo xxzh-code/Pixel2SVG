@@ -21,18 +21,18 @@ export interface SourceImageSummary {
   fileSize: number;
 }
 
-/** Worker 统计结果。 */
-export interface MeasureSummary {
+/** 输出预览同一次 SVG 生成得到的统计。 */
+export interface OutputStats {
+  /** 裁剪 + Alpha 阈值后的有效图像尺寸。 */
+  width: number;
+  height: number;
   pixelCount: number;
   opaqueCount: number;
   translucentCount: number;
-  /** 本次统计应用的 Alpha 阈值；界面据此判断计数是否与当前设置一致。 */
-  alphaThreshold: number;
-  shapeCount: number | null;
-  colorCount: number | null;
-  pathChars: number;
-  estimatedBytes: number | null;
-  exceedsMeasureLimit: boolean;
+  /** strict/merged 为 rectCount，compact 为 colorPaths，outline 为区域数。 */
+  shapeCount: number;
+  /** 预览 SVG 的实际 UTF-8 字节数。 */
+  byteSize: number;
 }
 
 /** 原图像素坐标中的裁剪区域（半开区间，整数）。 */

@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { MAX_SCALE, MIN_SCALE } from "@pixel2svg/core";
 
 import { formatDimensions } from "../runtime/format";
-import type { EffectiveCounts } from "../runtime/counts";
 import { effectiveImageSize } from "../runtime/crop";
 import { modeUsesTolerance, type OutputSettings } from "../runtime/output-settings";
 import { MODE_META } from "../runtime/modes";
-import type { CropRegion, MeasureSummary } from "../types";
+import type { CropRegion, OutputStats } from "../types";
 import { Card } from "./Card";
 import { ModeSelector } from "./ModeSelector";
 import { StatsPanel } from "./StatsPanel";
@@ -21,10 +20,10 @@ export interface OutputRulesProps {
     translucentCount: number;
   } | null;
   crop: CropRegion | null;
-  measure: MeasureSummary | null;
-  counts: EffectiveCounts | null;
-  measurePending: boolean;
-  measureError?: string | null;
+  /** 当前设置对应的输出预览统计；null 表示尚未完成。 */
+  stats: OutputStats | null;
+  statsPending: boolean;
+  statsError?: string | null;
   disabled?: boolean;
 }
 
@@ -34,10 +33,9 @@ export function OutputRules({
   onChange,
   source,
   crop,
-  measure,
-  counts,
-  measurePending,
-  measureError = null,
+  stats,
+  statsPending,
+  statsError = null,
   disabled = false,
 }: OutputRulesProps) {
   const [scaleDraft, setScaleDraft] = useState(String(settings.scale));
@@ -174,14 +172,13 @@ export function OutputRules({
       <StatsPanel
         mode={settings.mode}
         settings={settings}
-        source={source}
-        measure={measure}
-        counts={counts}
-        pending={measurePending}
-        error={measureError}
+        hasSource={source !== null}
+        stats={stats}
+        pending={statsPending}
+        error={statsError}
       />
       <p className="rules__footnote">
-        大图生成的 SVG 会很大；导出前会再次确认。半透明像素通过 fill-opacity 保留。
+        大图生成的 SVG 会很大；统计完成后会在导出前确认。半透明像素通过 fill-opacity 保留。
       </p>
     </Card>
   );

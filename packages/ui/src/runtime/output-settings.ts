@@ -159,7 +159,7 @@ export function buildPreviewOptions(
  * 包含真正影响统计的字段（模式、有效容差、Alpha 阈值、裁剪选区）；
  * 缩放和网格只影响显示，不触发重新统计。
  */
-export function measureRequestKey(
+export function statsRequestKey(
   settings: OutputSettings,
   crop: CropRegion | null = null,
 ): string {

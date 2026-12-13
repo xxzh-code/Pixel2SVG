@@ -87,7 +87,7 @@ export function SourceCard({
               : countsFailed
                 ? "统计失败；调整设置或重新打开图片可重试。"
                 : countsPending
-                  ? "正在按 Alpha 阈值统计…"
+                  ? "统计中…"
                   : "统计待更新；调整设置可重试。"}
           </p>
 
