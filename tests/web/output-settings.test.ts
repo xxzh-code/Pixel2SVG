@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildExportOptions,
+  buildPreviewOptions,
   DEFAULT_OUTPUT_SETTINGS,
   formatAlphaPercent,
   formatBytes,
@@ -146,6 +147,37 @@ describe("output settings", () => {
       crop: { x: 1, y: 2, width: 3, height: 4 },
     });
     expect(buildExportOptions(settings)).not.toHaveProperty("crop");
+  });
+
+  it("builds preview options with exactly the export geometry (scale omitted)", () => {
+    const settings = {
+      mode: "outline" as const,
+      tolerance: 24,
+      alphaThreshold: 40,
+      scale: 7,
+      grid: false,
+    };
+    const crop = { x: 2, y: 3, width: 10, height: 11 };
+    const exportOptions = buildExportOptions(settings, crop);
+    const previewOptions = buildPreviewOptions(settings, crop);
+
+    expect(previewOptions).toEqual({
+      mode: exportOptions.mode,
+      tolerance: exportOptions.tolerance,
+      alphaThreshold: exportOptions.alphaThreshold,
+      crop,
+    });
+    expect(previewOptions).not.toHaveProperty("scale");
+
+    const strict = buildPreviewOptions({
+      mode: "strict",
+      tolerance: 90,
+      alphaThreshold: 10,
+      scale: 5,
+      grid: true,
+    });
+    expect(strict.tolerance).toBe(0);
+    expect(strict).not.toHaveProperty("crop");
   });
 });
 

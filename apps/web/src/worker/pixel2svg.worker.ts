@@ -23,6 +23,7 @@ import {
   type WorkerDecodeRequest,
   type WorkerExportRequest,
   type WorkerMeasureRequest,
+  type WorkerPreviewRequest,
   type WorkerResponse,
 } from "./protocol";
 
@@ -316,6 +317,75 @@ function handleMeasure(request: WorkerMeasureRequest): void {
   }
 }
 
+/**
+ * 用与导出相同的 geometry/颜色选项生成 SVG，再尽量在 Worker 内光栅化。
+ *
+ * scale 固定为 1：预览位图对应原图像素坐标，主线程再按 view 变换绘制。
+ * 若 Worker 不支持 SVG 光栅化，则回传 SVG 字节交给主线程处理；不会静默
+ * 回退为原图。
+ */
+async function handlePreview(request: WorkerPreviewRequest): Promise<void> {
+  const start = performance.now();
+  try {
+    if (!sourceBitmap) {
+      throw new Error("尚未载入图片，无法生成预览。");
+    }
+
+    const result = exportSvg(sourceBitmap, {
+      ...request.options,
+      scale: 1,
+    });
+    const svgBytes = new TextEncoder().encode(result.svg);
+    const elapsedMs = performance.now() - start;
+
+    if (typeof createImageBitmap === "function") {
+      try {
+        const svgBlob = new Blob([svgBytes.buffer as ArrayBuffer], {
+          type: "image/svg+xml",
+        });
+        const bitmap = await createImageBitmap(svgBlob);
+        if (
+          bitmap.width === result.width &&
+          bitmap.height === result.height
+        ) {
+          post(
+            {
+              type: "previewed",
+              requestId: request.requestId,
+              bitmap,
+              width: result.width,
+              height: result.height,
+              elapsedMs,
+              ...(request.options.crop ? { crop: request.options.crop } : {}),
+            },
+            [bitmap],
+          );
+          return;
+        }
+        bitmap.close();
+      } catch {
+        // 继续走 SVG 字节 → 主线程光栅化。
+      }
+    }
+
+    const svgBuffer = svgBytes.buffer as ArrayBuffer;
+    post(
+      {
+        type: "previewed",
+        requestId: request.requestId,
+        svgBytes: svgBuffer,
+        width: result.width,
+        height: result.height,
+        elapsedMs,
+        ...(request.options.crop ? { crop: request.options.crop } : {}),
+      },
+      [svgBuffer],
+    );
+  } catch (error) {
+    post(createFailedResponse(request.requestId, error));
+  }
+}
+
 scope.addEventListener("message", (event) => {
   const request: unknown = event.data;
   if (!isWorkerRequest(request)) {
@@ -331,6 +401,9 @@ scope.addEventListener("message", (event) => {
       break;
     case "measure":
       handleMeasure(request);
+      break;
+    case "preview":
+      void handlePreview(request);
       break;
     case "reset":
       clearSource();

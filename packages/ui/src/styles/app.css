@@ -973,6 +973,35 @@ select {
   font-weight: 700;
 }
 
+.preview-output-status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  max-width: min(420px, calc(100% - 20px));
+  padding: 5px 8px;
+  border: 1px solid var(--p2s-coral-dark);
+  background: rgba(19, 32, 29, 0.92);
+  color: var(--p2s-on-dark);
+  font-family: var(--p2s-font-ui);
+  font-size: 0.64rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.preview-output-status--error {
+  border-color: var(--p2s-coral);
+  background: var(--p2s-paper-raised);
+  color: #a3341c;
+}
+
+.preview-output-status__hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--p2s-muted);
+}
+
 .preview-empty {
   position: absolute;
   inset: 0;

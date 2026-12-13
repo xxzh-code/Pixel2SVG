@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createFailedResponse,
   isExportRequestOptions,
+  isPreviewRequestOptions,
   isWorkerRequest,
   isWorkerResponse,
   progressRatio,
@@ -62,6 +63,18 @@ describe("worker protocol requests", () => {
     ).toBe(true);
     expect(isWorkerRequest({ type: "export", requestId: 2, options })).toBe(true);
     expect(isWorkerRequest({ type: "measure", requestId: 3, options })).toBe(true);
+    expect(
+      isWorkerRequest({
+        type: "preview",
+        requestId: 4,
+        options: {
+          mode: "merged",
+          tolerance: 8,
+          alphaThreshold: 0,
+          crop: { x: 1, y: 2, width: 30, height: 40 },
+        },
+      }),
+    ).toBe(true);
     expect(isWorkerRequest({ type: "reset" })).toBe(true);
   });
 
@@ -156,6 +169,27 @@ describe("worker protocol requests", () => {
       }),
     ).toBe(false);
   });
+
+  it("validates preview options without scale", () => {
+    const previewOptions = {
+      mode: "merged" as const,
+      tolerance: 8,
+      alphaThreshold: 0,
+      crop: { x: 1, y: 2, width: 30, height: 40 },
+    };
+    expect(isPreviewRequestOptions(previewOptions)).toBe(true);
+    expect(isPreviewRequestOptions({ ...previewOptions, mode: "smooth" })).toBe(false);
+    expect(isPreviewRequestOptions({ ...previewOptions, tolerance: 101 })).toBe(false);
+    expect(isPreviewRequestOptions({ ...previewOptions, alphaThreshold: 255 })).toBe(
+      false,
+    );
+    expect(
+      isPreviewRequestOptions({
+        ...previewOptions,
+        crop: { x: 0, y: 0, width: 0, height: 10 },
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("worker protocol responses", () => {
@@ -182,6 +216,27 @@ describe("worker protocol responses", () => {
     ).toBe(true);
     expect(
       isWorkerResponse({ type: "measured", requestId: 4, result: measure }),
+    ).toBe(true);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
+        requestId: 5,
+        bitmap: {},
+        width: 48,
+        height: 36,
+        elapsedMs: 12.3456,
+        crop: { x: 1, y: 2, width: 30, height: 20 },
+      }),
+    ).toBe(true);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
+        requestId: 6,
+        svgBytes: new ArrayBuffer(8),
+        width: 48,
+        height: 36,
+        elapsedMs: 12,
+      }),
     ).toBe(true);
     expect(
       isWorkerResponse({
@@ -228,6 +283,25 @@ describe("worker protocol responses", () => {
         type: "measured",
         requestId: 1,
         result: { ...measure, alphaThreshold: 255 },
+      }),
+    ).toBe(false);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
+        requestId: 7,
+        width: 48,
+        height: 36,
+        elapsedMs: 1,
+      }),
+    ).toBe(false);
+    expect(
+      isWorkerResponse({
+        type: "previewed",
+        requestId: 8,
+        bitmap: {},
+        width: 0,
+        height: 36,
+        elapsedMs: 1,
       }),
     ).toBe(false);
     expect(isWorkerResponse({ type: "exported", requestId: 1 })).toBe(false);

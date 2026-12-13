@@ -3,10 +3,12 @@ import type {
   ExportRequestOptions,
   ExportStats,
   MeasureResult,
+  PreviewRequestOptions,
   WorkerRequest,
   WorkerResponse,
 } from "./protocol";
 import { isWorkerResponse } from "./protocol";
+import type { CropRegion } from "@pixel2svg/ui";
 
 /** 用户在导出过程中点了取消。 */
 export class ExportCancelledError extends Error {
@@ -31,6 +33,15 @@ export interface ExportOutcome {
   stats: ExportStats;
   svgBytes: ArrayBuffer;
   elapsedMs: number;
+}
+
+/** 实际输出预览：光栅化后的位图 + 它对应的裁剪位置。 */
+export interface PreviewOutcome {
+  bitmap: ImageBitmap;
+  width: number;
+  height: number;
+  elapsedMs: number;
+  crop?: CropRegion;
 }
 
 export interface ConversionWorkerHandlers {
@@ -59,6 +70,73 @@ function errorMessage(error: unknown): string {
     return error.message;
   }
   return typeof error === "string" ? error : "未知错误。";
+}
+
+/**
+ * 把 SVG Blob 光栅化为 ImageBitmap。
+ *
+ * Worker 内已优先尝试 createImageBitmap；浏览器对 SVG 的支持并不完全一致，
+ * 因此主线程再走一次：createImageBitmap(Blob) → <img> + Canvas → ImageData。
+ * 全部失败才抛错，由 App 显示明确的“输出预览失败”状态，不静默回退原图。
+ */
+async function rasterizeSvgBlob(
+  blob: Blob,
+  expectedWidth: number,
+  expectedHeight: number,
+): Promise<ImageBitmap> {
+  try {
+    const bitmap = await createImageBitmap(blob);
+    if (
+      bitmap.width === expectedWidth &&
+      bitmap.height === expectedHeight
+    ) {
+      return bitmap;
+    }
+    bitmap.close();
+  } catch {
+    // 继续尝试 <img> 路径。
+  }
+
+  if (typeof document === "undefined" || typeof Image === "undefined") {
+    throw new Error("当前环境无法光栅化 SVG 预览。");
+  }
+
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("SVG 图像加载失败。"));
+      image.src = url;
+    });
+
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (width <= 0 || height <= 0) {
+      throw new Error("SVG 图像尺寸无效。");
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("无法创建 SVG 光栅化 Canvas。");
+    }
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, 0, 0);
+
+    try {
+      return await createImageBitmap(canvas);
+    } catch {
+      return await createImageBitmap(
+        context.getImageData(0, 0, width, height),
+      );
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /**
@@ -102,7 +180,9 @@ export class ConversionWorkerClient {
       type: "module",
       name: "pixel2svg-conversion",
     });
-    worker.onmessage = (event: MessageEvent<unknown>) => this.handleMessage(event.data);
+    worker.onmessage = (event: MessageEvent<unknown>) => {
+      void this.handleMessage(event.data);
+    };
     worker.onerror = (event: ErrorEvent) => {
       event.preventDefault();
       const message = event.message || "转换 Worker 发生错误。";
@@ -118,7 +198,7 @@ export class ConversionWorkerClient {
     return worker;
   }
 
-  private handleMessage(payload: unknown): void {
+  private async handleMessage(payload: unknown): Promise<void> {
     if (!isWorkerResponse(payload)) {
       return;
     }
@@ -170,6 +250,45 @@ export class ConversionWorkerClient {
       case "measured": {
         this.pending.delete(response.requestId);
         pending?.resolve(response.result);
+        break;
+      }
+      case "previewed": {
+        this.pending.delete(response.requestId);
+        if (!pending) {
+          response.bitmap?.close();
+          return;
+        }
+        try {
+          let bitmap = response.bitmap ?? null;
+          if (!bitmap && response.svgBytes) {
+            // Worker 无法光栅化 SVG 时的显式回退：主线程尝试 createImageBitmap/Canvas。
+            const blob = new Blob([response.svgBytes], { type: "image/svg+xml" });
+            bitmap = await rasterizeSvgBlob(
+              blob,
+              response.width,
+              response.height,
+            );
+          }
+          if (!bitmap) {
+            throw new Error("输出预览 SVG 光栅化失败。");
+          }
+          pending.resolve({
+            bitmap,
+            width: response.width,
+            height: response.height,
+            elapsedMs: response.elapsedMs,
+            ...(response.crop ? { crop: response.crop } : {}),
+          } satisfies PreviewOutcome);
+        } catch (error) {
+          pending.reject(
+            new WorkerRequestError(
+              "PreviewRasterizeError",
+              error instanceof Error
+                ? `输出预览光栅化失败：${error.message}`
+                : "输出预览光栅化失败。",
+            ),
+          );
+        }
         break;
       }
       case "failed": {
@@ -328,6 +447,27 @@ export class ConversionWorkerClient {
         reject,
       });
       const request: WorkerRequest = { type: "measure", requestId, options };
+      worker.postMessage(request);
+    });
+  }
+
+  /**
+   * 生成“实际输出”预览。
+   *
+   * Worker 用与导出相同的 mode/tolerance/alpha/crop 调 core exportSvg（scale=1），
+   * 再把 SVG 光栅化为 ImageBitmap；失败时由主线程 rasterize 或抛错。
+   */
+  async preview(options: PreviewRequestOptions): Promise<PreviewOutcome> {
+    this.ensureUsable();
+    await this.ensureDecoded();
+    const worker = this.spawnWorker();
+    const requestId = this.nextRequestId();
+    return new Promise<PreviewOutcome>((resolve, reject) => {
+      this.pending.set(requestId, {
+        resolve: (value) => resolve(value as PreviewOutcome),
+        reject,
+      });
+      const request: WorkerRequest = { type: "preview", requestId, options };
       worker.postMessage(request);
     });
   }

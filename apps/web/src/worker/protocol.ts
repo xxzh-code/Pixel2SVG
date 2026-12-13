@@ -6,7 +6,9 @@ import {
   MIN_SCALE,
 } from "@pixel2svg/core";
 import type { ExportOptions, PixelMode } from "@pixel2svg/core";
-import type { CropRegion } from "@pixel2svg/ui";
+import type { CropRegion, PreviewRequestOptions } from "@pixel2svg/ui";
+
+export type { PreviewRequestOptions } from "@pixel2svg/ui";
 
 /** 解码时从主线程传给 Worker 的文件信息。 */
 export interface SourceFileMeta {
@@ -89,6 +91,13 @@ export interface WorkerMeasureRequest {
   options: ExportRequestOptions;
 }
 
+/** 生成“实际输出”预览；不包含 scale，Worker 固定 scale=1。 */
+export interface WorkerPreviewRequest {
+  type: "preview";
+  requestId: number;
+  options: PreviewRequestOptions;
+}
+
 /** 释放 Worker 内保存的位图；没有 requestId，也不回包。 */
 export interface WorkerResetRequest {
   type: "reset";
@@ -98,6 +107,7 @@ export type WorkerRequest =
   | WorkerDecodeRequest
   | WorkerExportRequest
   | WorkerMeasureRequest
+  | WorkerPreviewRequest
   | WorkerResetRequest;
 
 export interface WorkerDecodedResponse {
@@ -129,6 +139,23 @@ export interface WorkerMeasuredResponse {
   result: MeasureResult;
 }
 
+/**
+ * 预览生成结果。
+ *
+ * 正常路径在 Worker 中把 SVG 光栅化为 ImageBitmap 并转移；若 Worker 不支持
+ * SVG 光栅化，则回传 UTF-8 SVG 字节，由主线程 rasterize（不是静默回退原图）。
+ */
+export interface WorkerPreviewedResponse {
+  type: "previewed";
+  requestId: number;
+  bitmap?: ImageBitmap;
+  svgBytes?: ArrayBuffer;
+  width: number;
+  height: number;
+  elapsedMs: number;
+  crop?: CropRegion;
+}
+
 export interface WorkerFailedResponse {
   type: "failed";
   requestId: number;
@@ -148,6 +175,7 @@ export type WorkerResponse =
   | WorkerExportProgressResponse
   | WorkerExportedResponse
   | WorkerMeasuredResponse
+  | WorkerPreviewedResponse
   | WorkerFailedResponse
   | WorkerCancelledResponse;
 
@@ -167,6 +195,10 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
 }
 
+function isNonNegativeFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
 /** 校验导出选项；范围与 core 的 `exportSvg` 保持一致。 */
 export function isExportRequestOptions(value: unknown): value is ExportRequestOptions {
   if (!isRecord(value)) {
@@ -183,6 +215,25 @@ export function isExportRequestOptions(value: unknown): value is ExportRequestOp
     isPositiveInteger(scale) &&
     scale >= MIN_SCALE &&
     scale <= MAX_SCALE &&
+    (crop === undefined || isCropRegion(crop))
+  );
+}
+
+/** 校验预览选项：与导出相同，但没有 scale。 */
+export function isPreviewRequestOptions(
+  value: unknown,
+): value is PreviewRequestOptions {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { mode, tolerance, alphaThreshold, crop } = value;
+  return (
+    typeof mode === "string" &&
+    isPixelMode(mode) &&
+    isNonNegativeInteger(tolerance) &&
+    tolerance <= MAX_TOLERANCE &&
+    isNonNegativeInteger(alphaThreshold) &&
+    alphaThreshold <= MAX_ALPHA_THRESHOLD &&
     (crop === undefined || isCropRegion(crop))
   );
 }
@@ -220,6 +271,8 @@ export function isWorkerRequest(value: unknown): value is WorkerRequest {
     case "export":
     case "measure":
       return isRequestId(value.requestId) && isExportRequestOptions(value.options);
+    case "preview":
+      return isRequestId(value.requestId) && isPreviewRequestOptions(value.options);
     case "reset":
       return true;
     default:
@@ -285,6 +338,17 @@ export function isWorkerResponse(value: unknown): value is WorkerResponse {
       return value.svgBytes instanceof ArrayBuffer && isExportStats(value.stats);
     case "measured":
       return isMeasureResult(value.result);
+    case "previewed": {
+      const hasBitmap = isRecord(value.bitmap);
+      const hasSvg = value.svgBytes instanceof ArrayBuffer;
+      return (
+        (hasBitmap || hasSvg) &&
+        isPositiveInteger(value.width) &&
+        isPositiveInteger(value.height) &&
+        isNonNegativeFiniteNumber(value.elapsedMs) &&
+        (value.crop === undefined || isCropRegion(value.crop))
+      );
+    }
     case "failed":
       return typeof value.message === "string" && typeof value.errorName === "string";
     case "cancelled":

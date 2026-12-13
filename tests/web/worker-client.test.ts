@@ -95,7 +95,10 @@ async function waitForRequest(worker: FakeWorker, type: WorkerRequest["type"]): 
 
 function fakeBitmap(): { bitmap: ImageBitmap; close: ReturnType<typeof vi.fn> } {
   const close = vi.fn();
-  return { bitmap: { close } as unknown as ImageBitmap, close };
+  return {
+    bitmap: { width: 48, height: 36, close } as unknown as ImageBitmap,
+    close,
+  };
 }
 
 async function waitForFirstWorkerDecode(): Promise<FakeWorker> {
@@ -313,6 +316,100 @@ describe("ConversionWorkerClient", () => {
       elapsedMs: 1,
     });
     await expect(nextExport).resolves.toBeTruthy();
+    client.dispose();
+  });
+
+  it("generates an output preview with the export geometry", async () => {
+    const client = new ConversionWorkerClient();
+    const file = new File([new Uint8Array([1])], "demo.png", { type: "image/png" });
+    const loadPromise = client.loadFile(file);
+    const worker = await waitForFirstWorkerDecode();
+    worker.emit({
+      type: "decoded",
+      requestId: decodeRequest().requestId,
+      bitmap: fakeBitmap().bitmap,
+      info,
+    });
+    await loadPromise;
+
+    const previewOptions = {
+      mode: "merged" as const,
+      tolerance: 8,
+      alphaThreshold: 0,
+      crop: { x: 2, y: 3, width: 20, height: 10 },
+    };
+    const previewPromise = client.preview(previewOptions);
+    await waitForRequest(worker, "preview");
+    const request = worker.lastRequest();
+    if (request.type !== "preview") {
+      throw new Error("expected preview request");
+    }
+    expect(request.options).toEqual(previewOptions);
+
+    const output = fakeBitmap();
+    worker.emit({
+      type: "previewed",
+      requestId: request.requestId,
+      bitmap: output.bitmap,
+      width: 20,
+      height: 10,
+      elapsedMs: 7,
+      crop: previewOptions.crop,
+    });
+
+    await expect(previewPromise).resolves.toEqual({
+      bitmap: output.bitmap,
+      width: 20,
+      height: 10,
+      elapsedMs: 7,
+      crop: previewOptions.crop,
+    });
+    client.dispose();
+  });
+
+  it("rasterizes SVG bytes on the main thread when the worker cannot", async () => {
+    const client = new ConversionWorkerClient();
+    const file = new File([new Uint8Array([1])], "demo.png", { type: "image/png" });
+    const loadPromise = client.loadFile(file);
+    const worker = await waitForFirstWorkerDecode();
+    worker.emit({
+      type: "decoded",
+      requestId: decodeRequest().requestId,
+      bitmap: fakeBitmap().bitmap,
+      info,
+    });
+    await loadPromise;
+
+    const output = fakeBitmap();
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => output.bitmap),
+    );
+    const previewPromise = client.preview({
+      mode: "strict",
+      tolerance: 0,
+      alphaThreshold: 0,
+    });
+    await waitForRequest(worker, "preview");
+    const request = worker.lastRequest();
+    if (request.type !== "preview") {
+      throw new Error("expected preview request");
+    }
+    worker.emit({
+      type: "previewed",
+      requestId: request.requestId,
+      svgBytes: new TextEncoder().encode("<svg/>").buffer,
+      width: 48,
+      height: 36,
+      elapsedMs: 3,
+    });
+
+    await expect(previewPromise).resolves.toEqual({
+      bitmap: output.bitmap,
+      width: 48,
+      height: 36,
+      elapsedMs: 3,
+    });
     client.dispose();
   });
 });

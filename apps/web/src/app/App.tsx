@@ -4,6 +4,7 @@ import type { DragEvent as ReactDragEvent } from "react";
 import {
   AppHeader,
   buildExportOptions,
+  buildPreviewOptions,
   effectiveCountsFor,
   ExportCard,
   formatBytes,
@@ -31,6 +32,7 @@ import type { SvgSaveTarget } from "@pixel2svg/platform/browser";
 import type { CropRegion } from "@pixel2svg/ui";
 
 import { appReducer, createInitialAppState } from "./state/app-state";
+import { PreviewRequestGate } from "./preview-gate";
 import {
   ConversionWorkerClient,
   describeWorkerError,
@@ -40,7 +42,18 @@ import type { DecodedImageInfo } from "../worker/protocol";
 
 const LARGE_EXPORT_SHAPE_LIMIT = 250_000;
 const MEASURE_DEBOUNCE_MS = 180;
+const PREVIEW_DEBOUNCE_MS = 220;
 const SETTINGS_SAVE_DEBOUNCE_MS = 300;
+
+interface OutputPreviewState {
+  bitmap: ImageBitmap;
+  crop: CropRegion | null;
+  width: number;
+  height: number;
+  key: string;
+}
+
+type PreviewStatus = "idle" | "loading" | "error";
 
 /**
  * Web MVP 主界面。
@@ -56,6 +69,9 @@ export function App() {
     createInitialAppState(),
   );
   const [preview, setPreview] = useState<ImageBitmap | null>(null);
+  const [outputPreview, setOutputPreview] = useState<OutputPreviewState | null>(null);
+  const [previewStatus, setPreviewStatus] = useState<PreviewStatus>("idle");
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [settingsReady, setSettingsReady] = useState(false);
   const [fileSystemAccess] = useState(() => supportsFileSystemAccess());
@@ -66,6 +82,14 @@ export function App() {
   const measureSequenceRef = useRef(0);
   const exportTokenRef = useRef(0);
   const dragDepthRef = useRef(0);
+  const outputPreviewRef = useRef<OutputPreviewState | null>(null);
+  const previewGateRef = useRef<PreviewRequestGate | null>(null);
+  const previewCompletedKeyRef = useRef<string | null>(null);
+
+  const replaceOutputPreview = useCallback((next: OutputPreviewState | null) => {
+    outputPreviewRef.current = next;
+    setOutputPreview(next);
+  }, []);
 
   const replacePreview = useCallback((next: ImageBitmap | null) => {
     // ImageBitmap 的关闭由 PreviewCanvas 在采纳新位图后负责，避免 rAF 访问已关闭对象。
@@ -128,6 +152,7 @@ export function App() {
 
   useEffect(
     () => () => {
+      previewGateRef.current?.invalidate();
       clientRef.current?.dispose();
       clientRef.current = null;
     },
@@ -160,6 +185,11 @@ export function App() {
         if (sequence !== loadSequenceRef.current) {
           return;
         }
+        previewGateRef.current?.invalidate();
+        previewCompletedKeyRef.current = null;
+        replaceOutputPreview(null);
+        setPreviewStatus("idle");
+        setPreviewError(null);
         dispatch({ type: "source/loaded", source: info });
       } catch (error) {
         if (sequence !== loadSequenceRef.current) {
@@ -172,7 +202,7 @@ export function App() {
         dispatch({ type: "source/load-error", message: describeWorkerError(error) });
       }
     },
-    [canOpen, ensureClient],
+    [canOpen, ensureClient, replaceOutputPreview],
   );
 
   const handleClear = useCallback(() => {
@@ -181,10 +211,15 @@ export function App() {
     }
     loadSequenceRef.current += 1;
     measureSequenceRef.current += 1;
+    previewGateRef.current?.invalidate();
+    previewCompletedKeyRef.current = null;
     clientRef.current?.resetSource();
     replacePreview(null);
+    replaceOutputPreview(null);
+    setPreviewStatus("idle");
+    setPreviewError(null);
     dispatch({ type: "source/cleared" });
-  }, [exporting, loading, replacePreview]);
+  }, [exporting, loading, replaceOutputPreview, replacePreview]);
 
   const handleCropChange = useCallback((crop: CropRegion | null) => {
     if (!crop) {
@@ -246,6 +281,89 @@ export function App() {
     state.settings.alphaThreshold,
   ]);
 
+  useEffect(() => {
+    const gate = previewGateRef.current ?? new PreviewRequestGate();
+    previewGateRef.current = gate;
+    const token = gate.next();
+
+    if (!state.source) {
+      previewCompletedKeyRef.current = null;
+      replaceOutputPreview(null);
+      setPreviewStatus("idle");
+      setPreviewError(null);
+      return;
+    }
+
+    if (loading || exporting) {
+      // 不在加载/导出期间生成预览；保留最近的输出位图。
+      setPreviewStatus((current) =>
+        outputPreviewRef.current ? "idle" : current === "error" ? "error" : "idle",
+      );
+      return;
+    }
+
+    if (
+      previewCompletedKeyRef.current === measureKey &&
+      outputPreviewRef.current !== null
+    ) {
+      setPreviewStatus("idle");
+      setPreviewError(null);
+      return;
+    }
+
+    // 设置/裁剪已变化：先撤掉旧输出，避免用旧位图展示新设置。
+    replaceOutputPreview(null);
+    setPreviewStatus("loading");
+    setPreviewError(null);
+
+    const client = ensureClient();
+    const options = buildPreviewOptions(state.settings, state.crop);
+    const timer = window.setTimeout(() => {
+      client
+        .preview(options)
+        .then((outcome) => {
+          if (!gate.isCurrent(token)) {
+            // 过期响应：位图没有所有者，必须显式释放。
+            outcome.bitmap.close();
+            return;
+          }
+          previewCompletedKeyRef.current = measureKey;
+          replaceOutputPreview({
+            bitmap: outcome.bitmap,
+            crop: outcome.crop ?? state.crop,
+            width: outcome.width,
+            height: outcome.height,
+            key: measureKey,
+          });
+          setPreviewStatus("idle");
+          setPreviewError(null);
+        })
+        .catch((error: unknown) => {
+          if (!gate.isCurrent(token)) {
+            return;
+          }
+          if (error instanceof ExportCancelledError) {
+            setPreviewStatus("idle");
+            return;
+          }
+          previewCompletedKeyRef.current = null;
+          replaceOutputPreview(null);
+          setPreviewStatus("error");
+          setPreviewError(describeWorkerError(error));
+        });
+    }, PREVIEW_DEBOUNCE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    ensureClient,
+    exporting,
+    loading,
+    measureKey,
+    replaceOutputPreview,
+    state.crop,
+    state.source,
+  ]);
+
   const handleCancelExport = useCallback(() => {
     exportTokenRef.current += 1;
     // 取消后当前统计请求会被 Worker 终止；结束 pending，且只保留与当前设置一致的旧结果。
@@ -255,7 +373,6 @@ export function App() {
     dispatch({ type: "export/cancelled" });
     dispatch({ type: "error/clear" });
   }, [measureKey]);
-
   const handleExport = useCallback(async () => {
     if (!state.source || loading || exporting) {
       return;
@@ -601,6 +718,10 @@ export function App() {
 
           <PreviewCanvas
             bitmap={preview}
+            outputBitmap={outputPreview?.bitmap ?? null}
+            outputCrop={outputPreview?.crop ?? null}
+            previewStatus={previewStatus}
+            previewError={previewError}
             width={source?.width ?? 0}
             height={source?.height ?? 0}
             sourceName={source?.sourceName ?? null}

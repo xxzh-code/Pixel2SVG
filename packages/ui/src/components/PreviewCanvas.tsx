@@ -5,11 +5,12 @@ import type { PixelMode } from "@pixel2svg/core";
 import {
   imageRectToScreen,
   normalizeCropRegion,
+  previewOutputRect,
   screenPointToImagePoint,
 } from "../runtime/crop";
 import type { ImagePoint } from "../runtime/crop";
 import { formatDimensions } from "../runtime/format";
-import { describePixel } from "../runtime/pixels";
+import { describePixel, isAlphaIgnored } from "../runtime/pixels";
 import type { CropRegion } from "../types";
 
 const MIN_ZOOM = 0.02;
@@ -47,10 +48,21 @@ interface HoverState {
   coordinateText: string;
   ignored: boolean;
   transparent: boolean;
+  outsideCrop: boolean;
+  sourceOnly: boolean;
 }
 
+export type PreviewStatus = "idle" | "loading" | "error";
+
 export interface PreviewCanvasProps {
+  /** 原图位图；用作裁剪外上下文和输出预览失败时的明确降级。 */
   bitmap: ImageBitmap | null;
+  /** 由 Worker/SVG 光栅化得到的实际输出位图；null 表示尚未生成/失败。 */
+  outputBitmap: ImageBitmap | null;
+  /** 输出位图对应的裁剪区域；null 表示无裁剪、覆盖整图。 */
+  outputCrop: CropRegion | null;
+  previewStatus: PreviewStatus;
+  previewError: string | null;
   width: number;
   height: number;
   sourceName: string | null;
@@ -78,9 +90,8 @@ function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
-function drawCropOverlay(
+function drawCropShade(
   context: CanvasRenderingContext2D,
-  view: ViewState,
   imageWidth: number,
   imageHeight: number,
   crop: CropRegion,
@@ -101,7 +112,13 @@ function drawCropOverlay(
   if (right < imageWidth) {
     context.fillRect(right, crop.y, imageWidth - right, crop.height);
   }
+}
 
+function drawCropBorder(
+  context: CanvasRenderingContext2D,
+  view: ViewState,
+  crop: CropRegion,
+): void {
   context.strokeStyle = "#e45c3a";
   context.lineWidth = 2 / view.scale;
   context.strokeRect(crop.x, crop.y, crop.width, crop.height);
@@ -158,6 +175,10 @@ function drawCropLabel(
  */
 export function PreviewCanvas({
   bitmap,
+  outputBitmap,
+  outputCrop,
+  previewStatus,
+  previewError,
   width,
   height,
   sourceName,
@@ -179,6 +200,8 @@ export function PreviewCanvas({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bitmapRef = useRef<ImageBitmap | null>(bitmap);
+  const outputBitmapRef = useRef<ImageBitmap | null>(outputBitmap);
+  const outputCropRef = useRef<CropRegion | null>(outputCrop);
   const sourceNameRef = useRef<string | null>(sourceName);
   const gridRef = useRef(grid);
   const cropRef = useRef<CropRegion | null>(crop);
@@ -288,7 +311,59 @@ export function PreviewCanvas({
     context.save();
     context.translate(view.offsetX, view.offsetY);
     context.scale(view.scale, view.scale);
-    context.drawImage(currentBitmap, 0, 0);
+
+    const outputBitmap = outputBitmapRef.current;
+    const appliedCrop = cropRef.current;
+    const dragCrop = cropDragRef.current;
+    const activeCrop = dragCrop ? dragCrop.rect : appliedCrop;
+
+    if (outputBitmap) {
+      const outputCrop = outputCropRef.current;
+      const outputRect = previewOutputRect(
+        outputCrop,
+        currentBitmap.width,
+        currentBitmap.height,
+      );
+      if (outputCrop) {
+        // 裁剪外保留原图作为压暗上下文，输出位图严格放在 crop 的 x/y。
+        // 用 evenodd clip 排除 crop 区域，避免输出透明像素下方透出原图颜色。
+        context.save();
+        context.beginPath();
+        context.rect(0, 0, currentBitmap.width, currentBitmap.height);
+        context.rect(
+          outputCrop.x,
+          outputCrop.y,
+          outputCrop.width,
+          outputCrop.height,
+        );
+        context.clip("evenodd");
+        context.drawImage(currentBitmap, 0, 0);
+        drawCropShade(
+          context,
+          currentBitmap.width,
+          currentBitmap.height,
+          outputCrop,
+        );
+        context.restore();
+      }
+      context.drawImage(
+        outputBitmap,
+        outputRect.x,
+        outputRect.y,
+        outputRect.width,
+        outputRect.height,
+      );
+    } else {
+      context.drawImage(currentBitmap, 0, 0);
+      if (appliedCrop) {
+        drawCropShade(
+          context,
+          currentBitmap.width,
+          currentBitmap.height,
+          appliedCrop,
+        );
+      }
+    }
 
     if (gridRef.current && view.scale >= GRID_MIN_SCALE) {
       const startX = Math.max(1, Math.floor((0 - view.offsetX) / view.scale));
@@ -328,20 +403,22 @@ export function PreviewCanvas({
       }
     }
 
+    // 拖拽中的新选区需要在输出位图/网格之上再压暗一次。
+    if (dragCrop?.rect) {
+      drawCropShade(
+        context,
+        currentBitmap.width,
+        currentBitmap.height,
+        dragCrop.rect,
+      );
+    }
+
     context.strokeStyle = "rgba(243, 240, 232, 0.4)";
     context.lineWidth = 1 / view.scale;
     context.strokeRect(0, 0, currentBitmap.width, currentBitmap.height);
 
-    const dragCrop = cropDragRef.current;
-    const activeCrop = dragCrop ? dragCrop.rect : cropRef.current;
     if (activeCrop) {
-      drawCropOverlay(
-        context,
-        view,
-        currentBitmap.width,
-        currentBitmap.height,
-        activeCrop,
-      );
+      drawCropBorder(context, view, activeCrop);
     }
     context.restore();
 
@@ -476,6 +553,19 @@ export function PreviewCanvas({
   }, [bitmap, sourceName, clearHover, fitToStage, scheduleDraw]);
 
   useEffect(() => {
+    const previous = outputBitmapRef.current;
+    outputBitmapRef.current = outputBitmap;
+    outputCropRef.current = outputCrop;
+    if (previous && previous !== outputBitmap) {
+      // 新输出位图提交后关闭旧的；App 侧不再持有 close 责任。
+      previous.close();
+    }
+    hoverPixelRef.current = null;
+    clearHover();
+    scheduleDraw();
+  }, [outputBitmap, outputCrop, clearHover, scheduleDraw]);
+
+  useEffect(() => {
     gridRef.current = grid;
     scheduleDraw();
   }, [grid, scheduleDraw]);
@@ -575,6 +665,10 @@ export function PreviewCanvas({
         bitmapRef.current.close();
         bitmapRef.current = null;
       }
+      if (outputBitmapRef.current) {
+        outputBitmapRef.current.close();
+        outputBitmapRef.current = null;
+      }
     },
     [],
   );
@@ -664,15 +758,71 @@ export function PreviewCanvas({
     }
     hoverPixelRef.current = { x: pixelX, y: pixelY };
 
-    const sample = samplePixel(currentBitmap, pixelX, pixelY);
+    const output = outputBitmapRef.current;
+    const outputCrop = outputCropRef.current;
+    let sampleBitmap = currentBitmap;
+    let sampleX = pixelX;
+    let sampleY = pixelY;
+    let sourceOnly = true;
+    let outsideCrop = false;
+
+    if (output) {
+      if (outputCrop) {
+        const insideCrop =
+          pixelX >= outputCrop.x &&
+          pixelY >= outputCrop.y &&
+          pixelX < outputCrop.x + outputCrop.width &&
+          pixelY < outputCrop.y + outputCrop.height;
+        if (insideCrop) {
+          sampleBitmap = output;
+          // 输出位图理论上与 crop 同尺寸；按比例映射可兼容浏览器光栅化缩放。
+          sampleX = Math.min(
+            output.width - 1,
+            Math.floor(
+              ((pixelX - outputCrop.x) * output.width) / outputCrop.width,
+            ),
+          );
+          sampleY = Math.min(
+            output.height - 1,
+            Math.floor(
+              ((pixelY - outputCrop.y) * output.height) / outputCrop.height,
+            ),
+          );
+          sourceOnly = false;
+        } else {
+          outsideCrop = true;
+        }
+      } else {
+        sampleBitmap = output;
+        sampleX = Math.min(
+          output.width - 1,
+          Math.floor((pixelX * output.width) / currentBitmap.width),
+        );
+        sampleY = Math.min(
+          output.height - 1,
+          Math.floor((pixelY * output.height) / currentBitmap.height),
+        );
+        sourceOnly = false;
+      }
+    }
+
+    const sample = samplePixel(sampleBitmap, sampleX, sampleY);
     if (!sample) {
       clearHover();
       return;
     }
+    // 阈值标记依据原图 alpha；颜色/alpha 展示实际输出（裁剪外为原图）。
+    const sourceSample = sourceOnly || outsideCrop
+      ? sample
+      : samplePixel(currentBitmap, pixelX, pixelY) ?? sample;
     const description = describePixel(
       sample,
       pixelX,
       pixelY,
+      alphaThresholdRef.current,
+    );
+    const ignored = isAlphaIgnored(
+      sourceSample.alpha,
       alphaThresholdRef.current,
     );
     const relativeX = event.clientX - rect.left;
@@ -683,8 +833,10 @@ export function PreviewCanvas({
       hex: description.hex,
       alphaText: description.alphaText,
       coordinateText: description.coordinateText,
-      ignored: description.ignored,
+      ignored,
       transparent: description.transparent,
+      outsideCrop,
+      sourceOnly,
     };
 
     if (hoverFrameRef.current === 0) {
@@ -934,7 +1086,7 @@ export function PreviewCanvas({
           data-testid="pixel2svg-preview"
           aria-label={
             sourceName
-              ? `${sourceName} 的像素预览，${formatDimensions(width, height)}`
+              ? `${sourceName} 的${outputBitmap ? "输出" : "像素"}预览，${formatDimensions(width, height)}`
               : "图片预览区域"
           }
         />
@@ -955,10 +1107,36 @@ export function PreviewCanvas({
             <span className="pixel-hover__hex">{hover.hex}</span>
             <span className="pixel-hover__meta">{hover.alphaText}</span>
             <span className="pixel-hover__meta">{hover.coordinateText}</span>
-            {hover.ignored ? (
+            {hover.outsideCrop ? (
+              <span className="pixel-hover__flag">裁剪外·原图</span>
+            ) : hover.ignored ? (
               <span className="pixel-hover__flag">阈值忽略</span>
             ) : hover.transparent ? (
               <span className="pixel-hover__flag">透明</span>
+            ) : hover.sourceOnly ? (
+              <span className="pixel-hover__flag">原图</span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {previewStatus !== "idle" ? (
+          <div
+            className={
+              previewStatus === "error"
+                ? "preview-output-status preview-output-status--error"
+                : "preview-output-status"
+            }
+            role="status"
+            aria-live="polite"
+            data-testid="pixel2svg-preview-status"
+          >
+            {previewStatus === "loading"
+              ? "正在生成输出预览…"
+              : `输出预览失败：${previewError ?? "未知错误"}`}
+            {previewStatus === "error" ? (
+              <span className="preview-output-status__hint">
+                当前显示原图；导出仍使用相同设置。
+              </span>
             ) : null}
           </div>
         ) : null}
@@ -994,7 +1172,15 @@ export function PreviewCanvas({
           {bitmap
             ? `${formatDimensions(width, height)}${
                 crop ? ` · 选区 ${formatDimensions(crop.width, crop.height)}` : ""
-              } · ${mode === "outline" ? "轮廓" : "像素"}预览`
+              } · ${
+                outputBitmap
+                  ? "输出预览"
+                  : previewStatus === "loading"
+                    ? "生成输出预览…"
+                    : previewStatus === "error"
+                      ? "原图（输出预览失败）"
+                      : "原图"
+              }`
             : "等待图片"}
         </span>
       </footer>

@@ -6,6 +6,7 @@ import {
   effectiveImageSize,
   imageRectToScreen,
   normalizeCropRegion,
+  previewOutputRect,
   screenPointToImagePoint,
 } from "@pixel2svg/ui";
 
@@ -65,5 +66,17 @@ describe("crop geometry", () => {
     expect(
       effectiveImageSize(100, 50, { x: 10, y: 10, width: 30, height: 20 }),
     ).toEqual({ width: 30, height: 20 });
+  });
+
+  it("places the output preview full-image or at the crop origin", () => {
+    expect(previewOutputRect(null, 100, 50)).toEqual({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+    });
+    expect(
+      previewOutputRect({ x: 12, y: 8, width: 30, height: 20 }, 100, 50),
+    ).toEqual({ x: 12, y: 8, width: 30, height: 20 });
   });
 });

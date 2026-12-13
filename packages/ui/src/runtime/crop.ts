@@ -118,3 +118,19 @@ export function effectiveImageSize(
   }
   return { width: crop.width, height: crop.height };
 }
+
+/**
+ * 预览输出位图在“原图坐标空间”中的绘制矩形。
+ *
+ * 无裁剪时覆盖整图；有裁剪时放在 crop 的 x/y，尺寸为输出位图尺寸。
+ */
+export function previewOutputRect(
+  crop: CropRegion | null,
+  imageWidth: number,
+  imageHeight: number,
+): CropRegion {
+  if (!crop) {
+    return { x: 0, y: 0, width: imageWidth, height: imageHeight };
+  }
+  return { ...crop };
+}

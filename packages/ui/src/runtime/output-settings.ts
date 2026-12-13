@@ -40,6 +40,9 @@ export interface ExportRequestOptions {
   crop?: CropRegion;
 }
 
+/** Web 的预览选项：与导出相同的几何/颜色选项，但 display scale 固定为 1。 */
+export type PreviewRequestOptions = Omit<ExportRequestOptions, "scale">;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -129,6 +132,25 @@ export function buildExportOptions(
 /** 判断设置中的容差是否对当前模式生效。 */
 export function modeUsesTolerance(mode: PixelMode): boolean {
   return mode === "merged" || mode === "outline";
+}
+
+/**
+ * 预览请求选项。
+ *
+ * 与导出共用同一份 mode/tolerance/alphaThreshold/crop；只去掉 scale，
+ * Worker 内固定以 scale=1 生成 SVG，几何与导出完全一致。
+ */
+export function buildPreviewOptions(
+  settings: OutputSettings,
+  crop: CropRegion | null = null,
+): PreviewRequestOptions {
+  const options = buildExportOptions(settings, crop);
+  return {
+    mode: options.mode,
+    tolerance: options.tolerance,
+    alphaThreshold: options.alphaThreshold,
+    ...(options.crop ? { crop: options.crop } : {}),
+  };
 }
 
 /**

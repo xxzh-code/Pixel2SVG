@@ -27,6 +27,7 @@ export {
   effectiveImageSize,
   imageRectToScreen,
   normalizeCropRegion,
+  previewOutputRect,
   screenPointToImagePoint,
 } from "./runtime/crop";
 export type { ImagePoint, ViewTransform } from "./runtime/crop";
@@ -49,10 +50,15 @@ export { MODE_META, describeMode } from "./runtime/modes";
 export type { ModeMeta } from "./runtime/modes";
 export {
   buildExportOptions,
+  buildPreviewOptions,
   DEFAULT_OUTPUT_SETTINGS,
   measureRequestKey,
   modeUsesTolerance,
   normalizeOutputSettings,
   toSettingsRecord,
 } from "./runtime/output-settings";
-export type { ExportRequestOptions, OutputSettings } from "./runtime/output-settings";
+export type {
+  ExportRequestOptions,
+  OutputSettings,
+  PreviewRequestOptions,
+} from "./runtime/output-settings";
