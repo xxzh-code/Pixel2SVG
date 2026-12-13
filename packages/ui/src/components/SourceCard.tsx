@@ -1,10 +1,11 @@
-import type { SourceImageSummary } from "../types";
+import type { CropRegion, SourceImageSummary } from "../types";
 import type { EffectiveCounts } from "../runtime/counts";
 import { formatAlphaPercent, formatBytes, formatDimensions, formatInteger } from "../runtime/format";
 import { Card } from "./Card";
 
 export interface SourceCardProps {
   source: SourceImageSummary | null;
+  crop: CropRegion | null;
   /** 与当前 Alpha 阈值一致的有效计数；null 表示仍在统计。 */
   counts: EffectiveCounts | null;
   countsPending: boolean;
@@ -22,6 +23,7 @@ export interface SourceCardProps {
 /** 源图像卡片：文件名、格式/尺寸/体积、透明度概览，以及打开/更换/清除。 */
 export function SourceCard({
   source,
+  crop,
   counts,
   countsPending,
   countsFailed,
@@ -53,6 +55,13 @@ export function SourceCard({
                 : " · 静态"}
           </p>
           <p className="source__meta">{formatBytes(source.fileSize)} · 本地读取</p>
+
+          {crop ? (
+            <p className="source__crop">
+              裁剪选区 {formatDimensions(crop.width, crop.height)} px · 起点 {crop.x},{" "}
+              {crop.y}
+            </p>
+          ) : null}
 
           <dl className="source__alpha">
             <div>

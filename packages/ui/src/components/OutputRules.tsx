@@ -3,9 +3,10 @@ import { MAX_SCALE, MIN_SCALE } from "@pixel2svg/core";
 
 import { formatDimensions } from "../runtime/format";
 import type { EffectiveCounts } from "../runtime/counts";
+import { effectiveImageSize } from "../runtime/crop";
 import { modeUsesTolerance, type OutputSettings } from "../runtime/output-settings";
 import { MODE_META } from "../runtime/modes";
-import type { MeasureSummary } from "../types";
+import type { CropRegion, MeasureSummary } from "../types";
 import { Card } from "./Card";
 import { ModeSelector } from "./ModeSelector";
 import { StatsPanel } from "./StatsPanel";
@@ -19,6 +20,7 @@ export interface OutputRulesProps {
     opaqueCount: number;
     translucentCount: number;
   } | null;
+  crop: CropRegion | null;
   measure: MeasureSummary | null;
   counts: EffectiveCounts | null;
   measurePending: boolean;
@@ -31,6 +33,7 @@ export function OutputRules({
   settings,
   onChange,
   source,
+  crop,
   measure,
   counts,
   measurePending,
@@ -44,8 +47,11 @@ export function OutputRules({
   }, [settings.scale]);
 
   const toleranceActive = modeUsesTolerance(settings.mode);
-  const displayWidth = source ? source.width * settings.scale : null;
-  const displayHeight = source ? source.height * settings.scale : null;
+  const effectiveSize = source
+    ? effectiveImageSize(source.width, source.height, crop)
+    : null;
+  const displayWidth = effectiveSize ? effectiveSize.width * settings.scale : null;
+  const displayHeight = effectiveSize ? effectiveSize.height * settings.scale : null;
 
   const commitScale = (raw: string): void => {
     const parsed = Number(raw);
@@ -159,7 +165,9 @@ export function OutputRules({
       </div>
       <p className="rules__hint">
         {displayWidth !== null && displayHeight !== null
-          ? `SVG 显示 ${formatDimensions(displayWidth, displayHeight)} px · 像素坐标仍为 1:1`
+          ? `SVG 显示 ${formatDimensions(displayWidth, displayHeight)} px${
+              crop ? "（裁剪后）" : ""
+            } · 像素坐标仍为 1:1`
           : "SVG 显示尺寸 = 图片尺寸 × 倍数；像素坐标仍为 1:1"}
       </p>
 

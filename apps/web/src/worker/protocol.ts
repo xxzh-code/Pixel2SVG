@@ -6,6 +6,7 @@ import {
   MIN_SCALE,
 } from "@pixel2svg/core";
 import type { ExportOptions, PixelMode } from "@pixel2svg/core";
+import type { CropRegion } from "@pixel2svg/ui";
 
 /** 解码时从主线程传给 Worker 的文件信息。 */
 export interface SourceFileMeta {
@@ -31,11 +32,13 @@ export interface DecodedImageInfo {
   fileSize: number;
 }
 
-/** Web MVP 的导出选项；裁剪属于 Phase 3，不进入本协议。 */
+/** Web 的导出选项；裁剪为原图像素坐标。 */
 export type ExportRequestOptions = Pick<
   ExportOptions,
   "mode" | "tolerance" | "alphaThreshold" | "scale"
->;
+> & {
+  crop?: CropRegion;
+};
 
 /** Worker 统计结果，用于界面上的数量与体积估算。 */
 export interface MeasureResult {
@@ -169,7 +172,7 @@ export function isExportRequestOptions(value: unknown): value is ExportRequestOp
   if (!isRecord(value)) {
     return false;
   }
-  const { mode, tolerance, alphaThreshold, scale } = value;
+  const { mode, tolerance, alphaThreshold, scale, crop } = value;
   return (
     typeof mode === "string" &&
     isPixelMode(mode) &&
@@ -179,7 +182,8 @@ export function isExportRequestOptions(value: unknown): value is ExportRequestOp
     alphaThreshold <= MAX_ALPHA_THRESHOLD &&
     isPositiveInteger(scale) &&
     scale >= MIN_SCALE &&
-    scale <= MAX_SCALE
+    scale <= MAX_SCALE &&
+    (crop === undefined || isCropRegion(crop))
   );
 }
 
@@ -189,6 +193,16 @@ function isSourceFileMeta(value: unknown): value is SourceFileMeta {
     typeof value.name === "string" &&
     typeof value.mime === "string" &&
     isNonNegativeInteger(value.size)
+  );
+}
+
+function isCropRegion(value: unknown): value is CropRegion {
+  return (
+    isRecord(value) &&
+    isNonNegativeInteger(value.x) &&
+    isNonNegativeInteger(value.y) &&
+    isPositiveInteger(value.width) &&
+    isPositiveInteger(value.height)
   );
 }
 

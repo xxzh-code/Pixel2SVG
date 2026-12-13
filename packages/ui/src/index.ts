@@ -15,7 +15,29 @@ export type { SourceCardProps } from "./components/SourceCard";
 export { StatsPanel } from "./components/StatsPanel";
 export type { StatsPanelProps } from "./components/StatsPanel";
 
-export type { ExportSummary, MeasureSummary, SourceImageSummary } from "./types";
+export type {
+  CropRegion,
+  ExportSummary,
+  MeasureSummary,
+  SourceImageSummary,
+} from "./types";
+export {
+  cropKey,
+  cropSizeLabel,
+  effectiveImageSize,
+  imageRectToScreen,
+  normalizeCropRegion,
+  screenPointToImagePoint,
+} from "./runtime/crop";
+export type { ImagePoint, ViewTransform } from "./runtime/crop";
+export {
+  describePixel,
+  formatPixelAlpha,
+  formatPixelCoordinate,
+  formatPixelHex,
+  isAlphaIgnored,
+} from "./runtime/pixels";
+export type { PixelDescription, PixelSample } from "./runtime/pixels";
 export { effectiveCountsFor } from "./runtime/counts";
 export type { EffectiveCounts } from "./runtime/counts";
 

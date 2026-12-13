@@ -123,6 +123,39 @@ describe("worker protocol requests", () => {
     expect(isExportRequestOptions({ ...options, scale: 100.5 })).toBe(false);
     expect(isExportRequestOptions({ ...options, tolerance: -1 })).toBe(false);
   });
+
+  it("accepts a valid crop and rejects malformed crops", () => {
+    expect(
+      isExportRequestOptions({
+        ...options,
+        crop: { x: 10, y: 20, width: 30, height: 40 },
+      }),
+    ).toBe(true);
+    expect(
+      isExportRequestOptions({
+        ...options,
+        crop: { x: 0, y: 0, width: 1, height: 1 },
+      }),
+    ).toBe(true);
+    expect(
+      isExportRequestOptions({
+        ...options,
+        crop: { x: -1, y: 0, width: 10, height: 10 },
+      }),
+    ).toBe(false);
+    expect(
+      isExportRequestOptions({
+        ...options,
+        crop: { x: 0, y: 0, width: 0, height: 10 },
+      }),
+    ).toBe(false);
+    expect(
+      isExportRequestOptions({
+        ...options,
+        crop: { x: 0, y: 0, width: 10, height: 10.5 },
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("worker protocol responses", () => {

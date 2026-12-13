@@ -47,6 +47,15 @@ describe("effective counts", () => {
     expect(effectiveCountsFor(source, null, 10)).toBeNull();
   });
 
+  it("does not fall back to full-image counts when a crop is active", () => {
+    expect(effectiveCountsFor(source, null, 0, true)).toBeNull();
+    expect(effectiveCountsFor(source, measure, 10, true)).toEqual({
+      pixelCount: 5000,
+      opaqueCount: 3000,
+      translucentCount: 20,
+    });
+  });
+
   it("returns null without a source", () => {
     expect(effectiveCountsFor(null, measure, 10)).toBeNull();
   });

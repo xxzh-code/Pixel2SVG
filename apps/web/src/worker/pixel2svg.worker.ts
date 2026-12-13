@@ -3,6 +3,7 @@ import {
   countAlpha,
   countMergedRectangles,
   countVisibleColors,
+  cropBitmap,
   exportSvg,
   MAX_COMPACT_COLORS,
   measureOutlineRegions,
@@ -10,6 +11,7 @@ import {
 import type { BitmapImage, ExportOptions } from "@pixel2svg/core";
 import { decodeImageBytes, WEB_MAX_PIXELS } from "@pixel2svg/platform/browser";
 import type { DecodedImage } from "@pixel2svg/platform/browser";
+import { cropKey } from "@pixel2svg/ui/runtime/crop";
 import { estimateSvgBytes } from "@pixel2svg/ui/runtime/estimate";
 import {
   createFailedResponse,
@@ -43,8 +45,8 @@ const scope = self as unknown as WorkerScopeLike;
 /** 当前解码后的完整位图；RGBA 只留在这个 Worker 里。 */
 let sourceBitmap: BitmapImage | null = null;
 let sourceInfo: DecodedImageInfo | null = null;
-/** alpha 阈值处理后的缓存，避免同一阈值反复复制 4 MP 数据。 */
-let thresholdCache: { threshold: number; image: BitmapImage } | null = null;
+/** 裁剪 + alpha 阈值后的统计缓存；key 同时包含两者，避免跨选区复用。 */
+let measureCache: { key: string; image: BitmapImage } | null = null;
 
 function post(response: WorkerResponse, transfer?: Transferable[]): void {
   if (transfer && transfer.length > 0) {
@@ -57,19 +59,37 @@ function post(response: WorkerResponse, transfer?: Transferable[]): void {
 function clearSource(): void {
   sourceBitmap = null;
   sourceInfo = null;
-  thresholdCache = null;
+  measureCache = null;
 }
 
-function effectiveImage(image: BitmapImage, alphaThreshold: number): BitmapImage {
-  if (alphaThreshold <= 0) {
-    return image;
+/**
+ * 统计使用的有效图像：先裁剪，再应用 Alpha 阈值，顺序与 core `exportSvg` 一致。
+ * 缓存 key 同时包含 crop 和阈值，切换选区不会拿到旧图像。
+ */
+function measureImage(
+  image: BitmapImage,
+  options: ExportRequestOptions,
+): BitmapImage {
+  const key = `${cropKey(options.crop)}|${options.alphaThreshold}`;
+  if (measureCache && measureCache.key === key) {
+    return measureCache.image;
   }
-  if (thresholdCache && thresholdCache.threshold === alphaThreshold) {
-    return thresholdCache.image;
+
+  let working = image;
+  if (options.crop) {
+    working = cropBitmap(
+      working,
+      options.crop.x,
+      options.crop.y,
+      options.crop.width,
+      options.crop.height,
+    );
   }
-  const filtered = applyAlphaThreshold(image, alphaThreshold);
-  thresholdCache = { threshold: alphaThreshold, image: filtered };
-  return filtered;
+  if (options.alphaThreshold > 0) {
+    working = applyAlphaThreshold(working, options.alphaThreshold);
+  }
+  measureCache = { key, image: working };
+  return working;
 }
 
 function buildExportStats(
@@ -97,7 +117,7 @@ function buildExportStats(
 async function handleDecode(request: WorkerDecodeRequest): Promise<void> {
   const previousBitmap = sourceBitmap;
   const previousInfo = sourceInfo;
-  const previousThresholdCache = thresholdCache;
+  const previousMeasureCache = measureCache;
   let decoded: DecodedImage | null = null;
   let bitmapTransferred = false;
   try {
@@ -122,7 +142,7 @@ async function handleDecode(request: WorkerDecodeRequest): Promise<void> {
       translucentCount,
     };
     sourceBitmap = image;
-    thresholdCache = null;
+    measureCache = null;
     sourceInfo = {
       width: image.width,
       height: image.height,
@@ -154,7 +174,7 @@ async function handleDecode(request: WorkerDecodeRequest): Promise<void> {
     // 失败时恢复上一张成功解码的位图（包括 postMessage 失败的情况）。
     sourceBitmap = previousBitmap;
     sourceInfo = previousInfo;
-    thresholdCache = previousThresholdCache;
+    measureCache = previousMeasureCache;
     post(createFailedResponse(request.requestId, error));
   }
 }
@@ -285,7 +305,7 @@ function handleMeasure(request: WorkerMeasureRequest): void {
     if (!sourceInfo) {
       throw new Error("图片信息缺失，无法统计。");
     }
-    const image = effectiveImage(sourceBitmap, request.options.alphaThreshold);
+    const image = measureImage(sourceBitmap, request.options);
     post({
       type: "measured",
       requestId: request.requestId,

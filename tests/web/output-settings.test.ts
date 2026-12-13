@@ -121,9 +121,31 @@ describe("output settings", () => {
       scale: 1,
       grid: true,
     };
-    expect(measureRequestKey(base)).toBe("merged|8|3");
-    expect(measureRequestKey({ ...base, scale: 4, grid: false })).toBe("merged|8|3");
-    expect(measureRequestKey({ ...base, mode: "strict" })).toBe("strict|0|3");
+    expect(measureRequestKey(base)).toBe("merged|8|3|full");
+    expect(measureRequestKey({ ...base, scale: 4, grid: false })).toBe(
+      "merged|8|3|full",
+    );
+    expect(measureRequestKey({ ...base, mode: "strict" })).toBe("strict|0|3|full");
+    expect(
+      measureRequestKey(base, { x: 10, y: 20, width: 30, height: 40 }),
+    ).toBe("merged|8|3|10,20,30,40");
+  });
+
+  it("passes crop through to export options", () => {
+    const settings = {
+      mode: "strict" as const,
+      tolerance: 0,
+      alphaThreshold: 0,
+      scale: 1,
+      grid: true,
+    };
+    expect(
+      buildExportOptions(settings, { x: 1, y: 2, width: 3, height: 4 }),
+    ).toMatchObject({
+      mode: "strict",
+      crop: { x: 1, y: 2, width: 3, height: 4 },
+    });
+    expect(buildExportOptions(settings)).not.toHaveProperty("crop");
   });
 });
 

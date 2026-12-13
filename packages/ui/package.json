@@ -13,6 +13,10 @@
       "types": "./src/runtime/estimate.ts",
       "default": "./src/runtime/estimate.ts"
     },
+    "./runtime/crop": {
+      "types": "./src/runtime/crop.ts",
+      "default": "./src/runtime/crop.ts"
+    },
     "./styles/app.css": "./src/styles/app.css"
   },
   "scripts": {

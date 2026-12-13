@@ -35,6 +35,8 @@ describe("app reducer", () => {
   it("starts empty with default settings", () => {
     const state = createInitialAppState();
     expect(state.source).toBeNull();
+    expect(state.crop).toBeNull();
+    expect(state.cropMode).toBe(false);
     expect(state.loadPhase).toBe("empty");
     expect(state.settings.mode).toBe("strict");
     expect(state.measure.status).toBe("idle");
@@ -195,6 +197,80 @@ describe("app reducer", () => {
     state = appReducer(state, { type: "settings/patch", patch: { scale: 4 } });
     expect(state.exportState.phase).toBe("idle");
     expect(state.settings.scale).toBe(4);
+  });
+
+  it("resets crop when a new source is loaded or cleared", () => {
+    let state = createInitialAppState();
+    state = appReducer(state, { type: "source/loaded", source });
+    state = appReducer(state, {
+      type: "crop/set",
+      crop: { x: 1, y: 2, width: 3, height: 4 },
+    });
+    expect(state.crop).not.toBeNull();
+    expect(state.cropMode).toBe(true);
+
+    state = appReducer(state, { type: "source/loaded", source });
+    expect(state.crop).toBeNull();
+    expect(state.cropMode).toBe(false);
+
+    state = appReducer(state, {
+      type: "crop/set",
+      crop: { x: 1, y: 2, width: 3, height: 4 },
+    });
+    state = appReducer(state, { type: "source/cleared" });
+    expect(state.crop).toBeNull();
+    expect(state.cropMode).toBe(false);
+  });
+
+  it("clears stats and export status when crop changes", () => {
+    let state = createInitialAppState();
+    state = appReducer(state, { type: "source/loaded", source });
+    state = appReducer(state, {
+      type: "measure/ready",
+      result: measure,
+      requestKey: "strict|0|0|full",
+    });
+    state = appReducer(state, {
+      type: "export/done",
+      message: "saved",
+      byteLength: 100,
+      elapsedMs: 10,
+    });
+
+    state = appReducer(state, {
+      type: "crop/set",
+      crop: { x: 1, y: 2, width: 3, height: 4 },
+    });
+    expect(state.crop).toEqual({ x: 1, y: 2, width: 3, height: 4 });
+    expect(state.cropMode).toBe(true);
+    expect(state.measure.status).toBe("pending");
+    expect(state.measure.result).toBeNull();
+    expect(state.measure.resultKey).toBeNull();
+    expect(state.exportState.phase).toBe("idle");
+  });
+
+  it("clears crop but can keep crop mode for reselecting", () => {
+    let state = createInitialAppState();
+    state = appReducer(state, { type: "source/loaded", source });
+    state = appReducer(state, {
+      type: "crop/set",
+      crop: { x: 1, y: 2, width: 3, height: 4 },
+    });
+    state = appReducer(state, { type: "crop/clear", exitMode: false });
+
+    expect(state.crop).toBeNull();
+    expect(state.cropMode).toBe(true);
+    expect(state.measure.status).toBe("pending");
+  });
+
+  it("exits crop mode on Esc-style clear even without a crop", () => {
+    let state = createInitialAppState();
+    state = appReducer(state, { type: "source/loaded", source });
+    state = appReducer(state, { type: "crop/mode", active: true });
+    state = appReducer(state, { type: "crop/clear", exitMode: true });
+
+    expect(state.crop).toBeNull();
+    expect(state.cropMode).toBe(false);
   });
 
   it("clears the source and derived state", () => {

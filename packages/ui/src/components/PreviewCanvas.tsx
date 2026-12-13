@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { PixelMode } from "@pixel2svg/core";
 
+import {
+  imageRectToScreen,
+  normalizeCropRegion,
+  screenPointToImagePoint,
+} from "../runtime/crop";
+import type { ImagePoint } from "../runtime/crop";
 import { formatDimensions } from "../runtime/format";
+import { describePixel } from "../runtime/pixels";
+import type { CropRegion } from "../types";
 
 const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 64;
@@ -16,10 +24,29 @@ interface ViewState {
   initialized: boolean;
 }
 
-interface DragState {
+interface PanDragState {
   pointerId: number;
   lastX: number;
   lastY: number;
+}
+
+interface CropDragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  currentX: number;
+  currentY: number;
+  rect: CropRegion | null;
+}
+
+interface HoverState {
+  left: number;
+  top: number;
+  hex: string;
+  alphaText: string;
+  coordinateText: string;
+  ignored: boolean;
+  transparent: boolean;
 }
 
 export interface PreviewCanvasProps {
@@ -30,9 +57,18 @@ export interface PreviewCanvasProps {
   mode: PixelMode;
   modeLabel: string;
   grid: boolean;
-  /** 加载或导出期间禁用会替换/清除图片的操作。 */
+  /** 已应用的裁剪选区（原图像素坐标）；null 表示整图。 */
+  crop: CropRegion | null;
+  /** 是否处于拖拽框选模式。 */
+  cropMode: boolean;
+  /** 用于 hover 标记被 Alpha 阈值忽略的像素。 */
+  alphaThreshold: number;
+  /** 加载或导出期间禁用会替换/清除图片与选区的操作。 */
   busy: boolean;
   onGridChange: (grid: boolean) => void;
+  onCropChange: (crop: CropRegion | null) => void;
+  onCropModeChange: (active: boolean) => void;
+  onCropClear: () => void;
   onClear: () => void;
   onOpen: () => void;
   loading: boolean;
@@ -42,14 +78,83 @@ function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
+function drawCropOverlay(
+  context: CanvasRenderingContext2D,
+  view: ViewState,
+  imageWidth: number,
+  imageHeight: number,
+  crop: CropRegion,
+): void {
+  const right = crop.x + crop.width;
+  const bottom = crop.y + crop.height;
+
+  context.fillStyle = "rgba(14, 26, 23, 0.58)";
+  if (crop.y > 0) {
+    context.fillRect(0, 0, imageWidth, crop.y);
+  }
+  if (bottom < imageHeight) {
+    context.fillRect(0, bottom, imageWidth, imageHeight - bottom);
+  }
+  if (crop.x > 0) {
+    context.fillRect(0, crop.y, crop.x, crop.height);
+  }
+  if (right < imageWidth) {
+    context.fillRect(right, crop.y, imageWidth - right, crop.height);
+  }
+
+  context.strokeStyle = "#e45c3a";
+  context.lineWidth = 2 / view.scale;
+  context.strokeRect(crop.x, crop.y, crop.width, crop.height);
+}
+
+function drawCropLabel(
+  context: CanvasRenderingContext2D,
+  view: ViewState,
+  crop: CropRegion,
+  cssWidth: number,
+  cssHeight: number,
+): void {
+  const screen = imageRectToScreen(crop, view);
+  if (
+    screen.left + screen.width < 0 ||
+    screen.top + screen.height < 0 ||
+    screen.left > cssWidth ||
+    screen.top > cssHeight
+  ) {
+    return;
+  }
+  const text = `${crop.width} × ${crop.height} px`;
+  context.font = '600 11px Consolas, "SFMono-Regular", ui-monospace, monospace';
+  context.textBaseline = "middle";
+  const textWidth = context.measureText(text).width;
+  const boxWidth = textWidth + 12;
+  const boxHeight = 18;
+
+  let boxX = screen.left;
+  let boxY = screen.top - boxHeight - 6;
+  if (boxY < 4) {
+    boxY = screen.top + 4;
+  }
+  boxX = Math.min(Math.max(4, boxX), Math.max(4, cssWidth - boxWidth - 4));
+  boxY = Math.min(Math.max(4, boxY), Math.max(4, cssHeight - boxHeight - 4));
+
+  context.fillStyle = "rgba(19, 32, 29, 0.95)";
+  context.fillRect(boxX, boxY, boxWidth, boxHeight);
+  context.strokeStyle = "#e45c3a";
+  context.lineWidth = 1;
+  context.strokeRect(boxX + 0.5, boxY + 0.5, boxWidth - 1, boxHeight - 1);
+  context.fillStyle = "#f3f0e8";
+  context.fillText(text, boxX + 6, boxY + boxHeight / 2 + 0.5);
+}
+
 /**
  * Canvas 预览。
  *
- * 性能约定（对应 PLAN 的「平移/缩放不重新生成整张位图」）：
- * - 解码得到的 ImageBitmap 只创建一次，平移/缩放只改变 Canvas 变换；
- * - 棋盘格是缓存的 CanvasPattern，不随每帧重画像素；
- * - 网格只绘制视口内可见的线，并且只在缩放足够大时出现；
- * - 重绘通过 requestAnimationFrame 合并，拖动过程中不触发 React 重渲染。
+ * 性能约定：
+ * - ImageBitmap 只在解码/更换图片时创建，平移/缩放只改变 Canvas 变换；
+ * - 棋盘格是缓存的 CanvasPattern；
+ * - 网格与裁剪遮罩只绘制视口/选区，重绘由 requestAnimationFrame 合并；
+ * - hover 用 1×1 Canvas 按像素采样，并缓存同一像素的结果。
  */
 export function PreviewCanvas({
   bitmap,
@@ -59,8 +164,14 @@ export function PreviewCanvas({
   mode,
   modeLabel,
   grid,
+  crop,
+  cropMode,
+  alphaThreshold,
   busy,
   onGridChange,
+  onCropChange,
+  onCropModeChange,
+  onCropClear,
   onClear,
   onOpen,
   loading,
@@ -70,21 +181,47 @@ export function PreviewCanvas({
   const bitmapRef = useRef<ImageBitmap | null>(bitmap);
   const sourceNameRef = useRef<string | null>(sourceName);
   const gridRef = useRef(grid);
+  const cropRef = useRef<CropRegion | null>(crop);
+  const cropModeRef = useRef(cropMode);
+  const alphaThresholdRef = useRef(alphaThreshold);
+  const busyRef = useRef(busy);
   const viewRef = useRef<ViewState>({
     scale: 1,
     offsetX: 0,
     offsetY: 0,
     initialized: false,
   });
-  const dragRef = useRef<DragState | null>(null);
+  const panDragRef = useRef<PanDragState | null>(null);
+  const cropDragRef = useRef<CropDragState | null>(null);
   const dprRef = useRef(1);
   const checkerRef = useRef<{ dpr: number; pattern: CanvasPattern | null }>({
     dpr: 0,
     pattern: null,
   });
   const frameRef = useRef(0);
+  const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sampleCacheRef = useRef<{
+    bitmap: ImageBitmap;
+    x: number;
+    y: number;
+    sample: { red: number; green: number; blue: number; alpha: number };
+  } | null>(null);
+  const hoverPixelRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverFrameRef = useRef(0);
+  const pendingHoverRef = useRef<HoverState | null>(null);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [panning, setPanning] = useState(false);
+  const [hover, setHover] = useState<HoverState | null>(null);
+
+  const clearHover = useCallback(() => {
+    hoverPixelRef.current = null;
+    pendingHoverRef.current = null;
+    if (hoverFrameRef.current !== 0) {
+      window.cancelAnimationFrame(hoverFrameRef.current);
+      hoverFrameRef.current = 0;
+    }
+    setHover(null);
+  }, []);
 
   const checkerPatternFor = useCallback(
     (context: CanvasRenderingContext2D): CanvasPattern | null => {
@@ -194,7 +331,23 @@ export function PreviewCanvas({
     context.strokeStyle = "rgba(243, 240, 232, 0.4)";
     context.lineWidth = 1 / view.scale;
     context.strokeRect(0, 0, currentBitmap.width, currentBitmap.height);
+
+    const dragCrop = cropDragRef.current;
+    const activeCrop = dragCrop ? dragCrop.rect : cropRef.current;
+    if (activeCrop) {
+      drawCropOverlay(
+        context,
+        view,
+        currentBitmap.width,
+        currentBitmap.height,
+        activeCrop,
+      );
+    }
     context.restore();
+
+    if (activeCrop) {
+      drawCropLabel(context, view, activeCrop, cssWidth, cssHeight);
+    }
   }, [checkerPatternFor]);
 
   const scheduleDraw = useCallback(() => {
@@ -235,9 +388,10 @@ export function PreviewCanvas({
         initialized: true,
       };
       setZoomPercent(Math.round(scale * 100));
+      clearHover();
       scheduleDraw();
     },
-    [scheduleDraw],
+    [clearHover, scheduleDraw],
   );
 
   const zoomAt = useCallback(
@@ -252,9 +406,10 @@ export function PreviewCanvas({
         initialized: true,
       };
       setZoomPercent(Math.round(clamped * 100));
+      clearHover();
       scheduleDraw();
     },
-    [scheduleDraw],
+    [clearHover, scheduleDraw],
   );
 
   const zoomBy = useCallback(
@@ -283,8 +438,9 @@ export function PreviewCanvas({
       initialized: true,
     };
     setZoomPercent(100);
+    clearHover();
     scheduleDraw();
-  }, [scheduleDraw]);
+  }, [clearHover, scheduleDraw]);
 
   useEffect(() => {
     const previousSourceName = sourceNameRef.current;
@@ -295,6 +451,10 @@ export function PreviewCanvas({
       // 等 React 提交新位图后再关闭旧的，避免 rAF 用到已 close 的 ImageBitmap。
       previous.close();
     }
+    sampleCacheRef.current = null;
+    hoverPixelRef.current = null;
+    cropDragRef.current = null;
+    clearHover();
     if (!bitmap) {
       viewRef.current = {
         scale: 1,
@@ -313,12 +473,40 @@ export function PreviewCanvas({
     }
     viewRef.current.initialized = false;
     fitToStage(bitmap);
-  }, [bitmap, sourceName, fitToStage, scheduleDraw]);
+  }, [bitmap, sourceName, clearHover, fitToStage, scheduleDraw]);
 
   useEffect(() => {
     gridRef.current = grid;
     scheduleDraw();
   }, [grid, scheduleDraw]);
+
+  useEffect(() => {
+    cropRef.current = crop;
+    scheduleDraw();
+  }, [crop, scheduleDraw]);
+
+  useEffect(() => {
+    cropModeRef.current = cropMode;
+    if (!cropMode) {
+      cropDragRef.current = null;
+    }
+    scheduleDraw();
+  }, [cropMode, scheduleDraw]);
+
+  useEffect(() => {
+    alphaThresholdRef.current = alphaThreshold;
+    clearHover();
+  }, [alphaThreshold, clearHover]);
+
+  useEffect(() => {
+    busyRef.current = busy;
+    if (busy) {
+      cropDragRef.current = null;
+      panDragRef.current = null;
+      setPanning(false);
+      clearHover();
+    }
+  }, [busy, clearHover]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -357,7 +545,7 @@ export function PreviewCanvas({
       return;
     }
     const onWheel = (event: WheelEvent): void => {
-      if (!bitmapRef.current) {
+      if (!bitmapRef.current || busyRef.current) {
         return;
       }
       event.preventDefault();
@@ -379,6 +567,10 @@ export function PreviewCanvas({
         window.cancelAnimationFrame(frameRef.current);
         frameRef.current = 0;
       }
+      if (hoverFrameRef.current !== 0) {
+        window.cancelAnimationFrame(hoverFrameRef.current);
+        hoverFrameRef.current = 0;
+      }
       if (bitmapRef.current) {
         bitmapRef.current.close();
         bitmapRef.current = null;
@@ -387,12 +579,149 @@ export function PreviewCanvas({
     [],
   );
 
+  const imagePointFromEvent = (
+    event: ReactPointerEvent<HTMLDivElement>,
+  ): ImagePoint | null => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return null;
+    }
+    const rect = stage.getBoundingClientRect();
+    return screenPointToImagePoint(
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+      viewRef.current,
+    );
+  };
+
+  const samplePixel = useCallback(
+    (
+      currentBitmap: ImageBitmap,
+      x: number,
+      y: number,
+    ): { red: number; green: number; blue: number; alpha: number } | null => {
+      const cached = sampleCacheRef.current;
+      if (cached && cached.bitmap === currentBitmap && cached.x === x && cached.y === y) {
+        return cached.sample;
+      }
+      let sampleCanvas = sampleCanvasRef.current;
+      if (!sampleCanvas) {
+        sampleCanvas = document.createElement("canvas");
+        sampleCanvas.width = 1;
+        sampleCanvas.height = 1;
+        sampleCanvasRef.current = sampleCanvas;
+      }
+      const context = sampleCanvas.getContext("2d", { willReadFrequently: true });
+      if (!context) {
+        return null;
+      }
+      context.clearRect(0, 0, 1, 1);
+      context.imageSmoothingEnabled = false;
+      context.drawImage(currentBitmap, x, y, 1, 1, 0, 0, 1, 1);
+      const data = context.getImageData(0, 0, 1, 1).data;
+      const sample = {
+        red: data[0] ?? 0,
+        green: data[1] ?? 0,
+        blue: data[2] ?? 0,
+        alpha: data[3] ?? 0,
+      };
+      sampleCacheRef.current = { bitmap: currentBitmap, x, y, sample };
+      return sample;
+    },
+    [],
+  );
+
+  const updateHover = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const stage = stageRef.current;
+    const currentBitmap = bitmapRef.current;
+    if (!stage || !currentBitmap) {
+      clearHover();
+      return;
+    }
+    const rect = stage.getBoundingClientRect();
+    const point = screenPointToImagePoint(
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+      viewRef.current,
+    );
+    if (
+      !Number.isFinite(point.x) ||
+      !Number.isFinite(point.y) ||
+      point.x < 0 ||
+      point.y < 0 ||
+      point.x >= currentBitmap.width ||
+      point.y >= currentBitmap.height
+    ) {
+      clearHover();
+      return;
+    }
+
+    const pixelX = Math.floor(point.x);
+    const pixelY = Math.floor(point.y);
+    const lastPixel = hoverPixelRef.current;
+    if (lastPixel && lastPixel.x === pixelX && lastPixel.y === pixelY) {
+      return;
+    }
+    hoverPixelRef.current = { x: pixelX, y: pixelY };
+
+    const sample = samplePixel(currentBitmap, pixelX, pixelY);
+    if (!sample) {
+      clearHover();
+      return;
+    }
+    const description = describePixel(
+      sample,
+      pixelX,
+      pixelY,
+      alphaThresholdRef.current,
+    );
+    const relativeX = event.clientX - rect.left;
+    const relativeY = event.clientY - rect.top;
+    pendingHoverRef.current = {
+      left: Math.min(Math.max(4, relativeX + 14), Math.max(4, rect.width - 220)),
+      top: Math.min(Math.max(4, relativeY + 14), Math.max(4, rect.height - 70)),
+      hex: description.hex,
+      alphaText: description.alphaText,
+      coordinateText: description.coordinateText,
+      ignored: description.ignored,
+      transparent: description.transparent,
+    };
+
+    if (hoverFrameRef.current === 0) {
+      hoverFrameRef.current = window.requestAnimationFrame(() => {
+        hoverFrameRef.current = 0;
+        setHover(pendingHoverRef.current);
+      });
+    }
+  };
+
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!bitmapRef.current || event.button !== 0) {
+    const currentBitmap = bitmapRef.current;
+    if (!currentBitmap || busyRef.current || event.button !== 0) {
+      return;
+    }
+    const point = imagePointFromEvent(event);
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) {
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = {
+    clearHover();
+
+    if (cropModeRef.current) {
+      cropDragRef.current = {
+        pointerId: event.pointerId,
+        startX: point.x,
+        startY: point.y,
+        currentX: point.x,
+        currentY: point.y,
+        rect: null,
+      };
+      setPanning(false);
+      scheduleDraw();
+      return;
+    }
+
+    panDragRef.current = {
       pointerId: event.pointerId,
       lastX: event.clientX,
       lastY: event.clientY,
@@ -401,29 +730,96 @@ export function PreviewCanvas({
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) {
+    const cropDrag = cropDragRef.current;
+    if (cropDrag && cropDrag.pointerId === event.pointerId) {
+      const point = imagePointFromEvent(event);
+      const currentBitmap = bitmapRef.current;
+      if (!point || !currentBitmap) {
+        return;
+      }
+      cropDrag.currentX = point.x;
+      cropDrag.currentY = point.y;
+      cropDrag.rect = normalizeCropRegion(
+        cropDrag.startX,
+        cropDrag.startY,
+        point.x,
+        point.y,
+        currentBitmap.width,
+        currentBitmap.height,
+      );
+      scheduleDraw();
       return;
     }
-    const deltaX = event.clientX - drag.lastX;
-    const deltaY = event.clientY - drag.lastY;
-    drag.lastX = event.clientX;
-    drag.lastY = event.clientY;
-    viewRef.current.offsetX += deltaX;
-    viewRef.current.offsetY += deltaY;
-    scheduleDraw();
+
+    const panDrag = panDragRef.current;
+    if (panDrag && panDrag.pointerId === event.pointerId) {
+      const deltaX = event.clientX - panDrag.lastX;
+      const deltaY = event.clientY - panDrag.lastY;
+      panDrag.lastX = event.clientX;
+      panDrag.lastY = event.clientY;
+      viewRef.current.offsetX += deltaX;
+      viewRef.current.offsetY += deltaY;
+      scheduleDraw();
+      return;
+    }
+
+    if (!busyRef.current) {
+      updateHover(event);
+    }
   };
 
-  const endPan = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) {
-      return;
-    }
-    dragRef.current = null;
+  const releasePointer = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     setPanning(false);
+  };
+
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const cropDrag = cropDragRef.current;
+    if (cropDrag && cropDrag.pointerId === event.pointerId) {
+      cropDragRef.current = null;
+      releasePointer(event);
+      const currentBitmap = bitmapRef.current;
+      const point = imagePointFromEvent(event);
+      const committed =
+        currentBitmap && point
+          ? normalizeCropRegion(
+              cropDrag.startX,
+              cropDrag.startY,
+              point.x,
+              point.y,
+              currentBitmap.width,
+              currentBitmap.height,
+            )
+          : cropDrag.rect;
+      if (committed) {
+        onCropChange(committed);
+      }
+      scheduleDraw();
+      return;
+    }
+
+    const panDrag = panDragRef.current;
+    if (panDrag && panDrag.pointerId === event.pointerId) {
+      panDragRef.current = null;
+      releasePointer(event);
+    }
+  };
+
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const cropDrag = cropDragRef.current;
+    if (cropDrag && cropDrag.pointerId === event.pointerId) {
+      cropDragRef.current = null;
+      releasePointer(event);
+      scheduleDraw();
+      return;
+    }
+    const panDrag = panDragRef.current;
+    if (panDrag && panDrag.pointerId === event.pointerId) {
+      panDragRef.current = null;
+      releasePointer(event);
+    }
   };
 
   return (
@@ -452,6 +848,27 @@ export function PreviewCanvas({
             disabled={!bitmap || busy}
           >
             网格
+          </button>
+          <button
+            type="button"
+            className="tool-button"
+            aria-pressed={cropMode}
+            onClick={() => onCropModeChange(!cropMode)}
+            disabled={!bitmap || busy}
+            data-testid="pixel2svg-crop-mode"
+            title={cropMode ? "退出裁剪模式（保留选区）" : "进入裁剪：在图上拖出矩形选区"}
+          >
+            裁剪
+          </button>
+          <button
+            type="button"
+            className="tool-button"
+            onClick={onCropClear}
+            disabled={!crop || busy}
+            data-testid="pixel2svg-crop-clear"
+            title="清除裁剪选区"
+          >
+            清除选区
           </button>
           <button
             type="button"
@@ -496,12 +913,19 @@ export function PreviewCanvas({
       <div
         ref={stageRef}
         className="preview-stage"
+        data-testid="pixel2svg-stage"
         data-panning={panning ? "true" : "false"}
+        data-cropmode={cropMode ? "true" : "false"}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={endPan}
-        onPointerCancel={endPan}
-        onDoubleClick={() => fitToStage()}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onPointerLeave={clearHover}
+        onDoubleClick={() => {
+          if (!cropMode && !busy) {
+            fitToStage();
+          }
+        }}
       >
         <canvas
           ref={canvasRef}
@@ -514,6 +938,30 @@ export function PreviewCanvas({
               : "图片预览区域"
           }
         />
+
+        {hover && bitmap ? (
+          <div
+            className="pixel-hover"
+            style={{ left: `${hover.left}px`, top: `${hover.top}px` }}
+            role="status"
+            aria-live="off"
+            data-testid="pixel2svg-hover"
+          >
+            <span
+              className="pixel-hover__swatch"
+              style={{ backgroundColor: hover.hex }}
+              aria-hidden="true"
+            />
+            <span className="pixel-hover__hex">{hover.hex}</span>
+            <span className="pixel-hover__meta">{hover.alphaText}</span>
+            <span className="pixel-hover__meta">{hover.coordinateText}</span>
+            {hover.ignored ? (
+              <span className="pixel-hover__flag">阈值忽略</span>
+            ) : hover.transparent ? (
+              <span className="pixel-hover__flag">透明</span>
+            ) : null}
+          </div>
+        ) : null}
 
         {!bitmap ? (
           <div className="preview-empty">
@@ -537,10 +985,16 @@ export function PreviewCanvas({
       </div>
 
       <footer className="preview-foot">
-        <span>滚轮缩放 · 拖动平移 · 双击适合窗口</span>
+        <span>
+          {cropMode
+            ? "拖动框选裁剪区域 · Esc 取消裁剪"
+            : "滚轮缩放 · 拖动平移 · 双击适合窗口"}
+        </span>
         <span>
           {bitmap
-            ? `${formatDimensions(width, height)} · ${mode === "outline" ? "轮廓" : "像素"}预览`
+            ? `${formatDimensions(width, height)}${
+                crop ? ` · 选区 ${formatDimensions(crop.width, crop.height)}` : ""
+              } · ${mode === "outline" ? "轮廓" : "像素"}预览`
             : "等待图片"}
         </span>
       </footer>

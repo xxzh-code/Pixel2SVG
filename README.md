@@ -2,9 +2,10 @@
 
 把一张位图**逐像素**翻译成 SVG：默认每个不完全透明的像素变成一个独立的 `1×1` 矢量正方形，严格模式下不做轮廓拟合、不做颜色聚类、不合并同色像素。
 
-> **状态：Phase 2（Web MVP）已完成，待真实浏览器人工 smoke。**
-> Web 版已支持打开/拖拽/粘贴、Canvas 预览、四种输出模式、容差、Alpha 阈值、
-> Worker 导出进度和 SVG 保存/下载；裁剪与像素 hover 属于 Phase 3，最近文件仅桌面版。
+> **状态：Phase 3（Web 裁剪 + 像素 hover）已完成。**
+> Web 版支持打开/拖拽/粘贴、Canvas 预览、四种输出模式、容差、Alpha 阈值、
+> 裁剪选区、像素 hover、Worker 导出进度和 SVG 保存/下载；最近文件仅桌面版。
+> 真实浏览器 smoke 已由 headless Edge 完成（裁剪、hover、下载）。
 > 旧的 Python/Tkinter v1.5 应用已完整归档到 [`legacy/`](legacy/)，仅作为行为参照，不参与构建。
 
 ![Pixel2SVG Web MVP](docs/web-mvp.png)
@@ -25,6 +26,8 @@
 - 严格 rect、紧凑 path、合并块、轮廓四种输出
 - 容差 0–100、Alpha 阈值 0–254、显示倍数 1–100
 - 棋盘格透明预览、滚轮缩放、拖动平移、网格
+- 裁剪选区，统计与导出共用同一 crop
+- 像素 hover：原图坐标、`#RRGGBB`、alpha、阈值忽略标记
 - Worker 中执行导出，显示进度、可取消
 - File System Access API 保存，降级为浏览器下载
 - 24 MP Web 像素上限

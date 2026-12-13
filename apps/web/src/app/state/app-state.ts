@@ -1,7 +1,7 @@
 import type { MeasureResult } from "../../worker/protocol";
 import type { DecodedImageInfo } from "../../worker/protocol";
 import { DEFAULT_OUTPUT_SETTINGS, measureRequestKey } from "@pixel2svg/ui";
-import type { OutputSettings } from "@pixel2svg/ui";
+import type { CropRegion, OutputSettings } from "@pixel2svg/ui";
 
 export type LoadPhase = "empty" | "loading" | "ready" | "error";
 
@@ -28,6 +28,10 @@ export interface AppState {
   /** 原图元数据；RGBA 与 ImageBitmap 分别保存在 Worker 和预览层。 */
   source: DecodedImageInfo | null;
   settings: OutputSettings;
+  /** 原图像素坐标的裁剪选区；null 表示整图。 */
+  crop: CropRegion | null;
+  /** 是否处于“拖拽框选”模式；退出后选区仍保留。 */
+  cropMode: boolean;
   loadPhase: LoadPhase;
   /** 加载或 Worker 级错误；显示后不自动消失，下一次成功操作时清除。 */
   error: string | null;
@@ -38,6 +42,9 @@ export interface AppState {
 export type AppAction =
   | { type: "settings/patch"; patch: Partial<OutputSettings> }
   | { type: "settings/replace"; settings: OutputSettings }
+  | { type: "crop/set"; crop: CropRegion }
+  | { type: "crop/mode"; active: boolean }
+  | { type: "crop/clear"; exitMode: boolean }
   | { type: "source/loading" }
   | { type: "source/loaded"; source: DecodedImageInfo }
   | { type: "source/load-error"; message: string }
@@ -81,6 +88,8 @@ export function createInitialAppState(
   return {
     source: null,
     settings,
+    crop: null,
+    cropMode: false,
     loadPhase: "empty",
     error: null,
     measure: { ...IDLE_MEASURE },
@@ -125,6 +134,46 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "settings/replace":
       return { ...state, settings: action.settings };
 
+    case "crop/set":
+      return {
+        ...state,
+        crop: action.crop,
+        cropMode: true,
+        measure: {
+          status: "pending",
+          result: null,
+          message: null,
+          requestKey: null,
+          resultKey: null,
+        },
+        exportState: { ...IDLE_EXPORT },
+      };
+
+    case "crop/mode":
+      return { ...state, cropMode: action.active };
+
+    case "crop/clear": {
+      if (!state.crop && (!action.exitMode || !state.cropMode)) {
+        return state;
+      }
+      const cropChanged = state.crop !== null;
+      return {
+        ...state,
+        crop: null,
+        cropMode: action.exitMode ? false : state.cropMode,
+        measure: cropChanged
+          ? {
+              status: "pending",
+              result: null,
+              message: null,
+              requestKey: null,
+              resultKey: null,
+            }
+          : state.measure,
+        exportState: cropChanged ? { ...IDLE_EXPORT } : state.exportState,
+      };
+    }
+
     case "source/loading":
       return {
         ...state,
@@ -136,6 +185,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         source: action.source,
+        crop: null,
+        cropMode: false,
         loadPhase: "ready",
         error: null,
         measure: { ...IDLE_MEASURE },
@@ -153,6 +204,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         source: null,
+        crop: null,
+        cropMode: false,
         loadPhase: "empty",
         error: null,
         measure: { ...IDLE_MEASURE },

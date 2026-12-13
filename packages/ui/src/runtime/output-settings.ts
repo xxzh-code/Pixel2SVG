@@ -7,6 +7,9 @@ import {
 } from "@pixel2svg/core";
 import type { PixelMode } from "@pixel2svg/core";
 
+import { cropKey } from "./crop";
+import type { CropRegion } from "../types";
+
 /** Web 输出规则（持久化到 localStorage）。 */
 export interface OutputSettings {
   mode: PixelMode;
@@ -28,12 +31,13 @@ export const DEFAULT_OUTPUT_SETTINGS: Readonly<OutputSettings> = Object.freeze({
   grid: true,
 });
 
-/** 导出选项（与 core 的 ExportOptions 对齐，Web MVP 不包含裁剪）。 */
+/** 导出选项（与 core 的 ExportOptions 对齐，可选裁剪）。 */
 export interface ExportRequestOptions {
   mode: PixelMode;
   tolerance: number;
   alphaThreshold: number;
   scale: number;
+  crop?: CropRegion;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -108,13 +112,17 @@ export function toSettingsRecord(settings: OutputSettings): Record<string, unkno
  * 与 v1.5 一致：strict/compact 不使用容差，导出时强制为 0，避免把界面上的
  * 残留容差误传给核心；merged/outline 才携带容差。
  */
-export function buildExportOptions(settings: OutputSettings): ExportRequestOptions {
+export function buildExportOptions(
+  settings: OutputSettings,
+  crop: CropRegion | null = null,
+): ExportRequestOptions {
   const usesTolerance = settings.mode === "merged" || settings.mode === "outline";
   return {
     mode: settings.mode,
     tolerance: usesTolerance ? settings.tolerance : 0,
     alphaThreshold: settings.alphaThreshold,
     scale: settings.scale,
+    ...(crop ? { crop } : {}),
   };
 }
 
@@ -126,10 +134,13 @@ export function modeUsesTolerance(mode: PixelMode): boolean {
 /**
  * 统计结果的缓存键。
  *
- * 只包含真正影响统计的字段（模式、有效容差、Alpha 阈值）；缩放和网格只影响
- * 显示，不触发重新统计。
+ * 包含真正影响统计的字段（模式、有效容差、Alpha 阈值、裁剪选区）；
+ * 缩放和网格只影响显示，不触发重新统计。
  */
-export function measureRequestKey(settings: OutputSettings): string {
-  const options = buildExportOptions(settings);
-  return `${options.mode}|${options.tolerance}|${options.alphaThreshold}`;
+export function measureRequestKey(
+  settings: OutputSettings,
+  crop: CropRegion | null = null,
+): string {
+  const options = buildExportOptions(settings, crop);
+  return `${options.mode}|${options.tolerance}|${options.alphaThreshold}|${cropKey(crop)}`;
 }

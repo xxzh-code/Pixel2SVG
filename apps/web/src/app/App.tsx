@@ -28,6 +28,7 @@ import {
   supportsFileSystemAccess,
 } from "@pixel2svg/platform/browser";
 import type { SvgSaveTarget } from "@pixel2svg/platform/browser";
+import type { CropRegion } from "@pixel2svg/ui";
 
 import { appReducer, createInitialAppState } from "./state/app-state";
 import {
@@ -85,7 +86,7 @@ export function App() {
     return clientRef.current;
   }, [replacePreview]);
 
-  const measureKey = measureRequestKey(state.settings);
+  const measureKey = measureRequestKey(state.settings, state.crop);
 
   useEffect(() => {
     let active = true;
@@ -185,12 +186,27 @@ export function App() {
     dispatch({ type: "source/cleared" });
   }, [exporting, loading, replacePreview]);
 
+  const handleCropChange = useCallback((crop: CropRegion | null) => {
+    if (!crop) {
+      return;
+    }
+    dispatch({ type: "crop/set", crop });
+  }, []);
+
+  const handleCropModeChange = useCallback((active: boolean) => {
+    dispatch({ type: "crop/mode", active });
+  }, []);
+
+  const handleCropClear = useCallback(() => {
+    dispatch({ type: "crop/clear", exitMode: false });
+  }, []);
+
   useEffect(() => {
     if (!state.source) {
       return;
     }
     const client = ensureClient();
-    const options = buildExportOptions(state.settings);
+    const options = buildExportOptions(state.settings, state.crop);
     const requestKey = measureKey;
     const sequence = measureSequenceRef.current + 1;
     measureSequenceRef.current = sequence;
@@ -224,6 +240,7 @@ export function App() {
     ensureClient,
     measureKey,
     state.source,
+    state.crop,
     state.settings.mode,
     state.settings.tolerance,
     state.settings.alphaThreshold,
@@ -245,7 +262,7 @@ export function App() {
     }
     dispatch({ type: "error/clear" });
     const client = ensureClient();
-    let options = buildExportOptions(state.settings);
+    let options = buildExportOptions(state.settings, state.crop);
     // 只有与当前设置完全匹配的统计才能用于“颜色过多/大图”确认，避免用过期的估算误导。
     const measure =
       state.measure.resultKey === measureKey ? state.measure.result : null;
@@ -293,6 +310,7 @@ export function App() {
 
     const token = exportTokenRef.current + 1;
     exportTokenRef.current = token;
+    dispatch({ type: "crop/mode", active: false });
     dispatch({ type: "export/start" });
 
     try {
@@ -380,14 +398,32 @@ export function App() {
         void handleExport();
         return;
       }
-      if (event.key === "Escape" && exporting) {
-        event.preventDefault();
-        handleCancelExport();
+      if (event.key === "Escape") {
+        if (exporting) {
+          event.preventDefault();
+          handleCancelExport();
+          return;
+        }
+        if (state.cropMode || state.crop) {
+          if (loading) {
+            return;
+          }
+          event.preventDefault();
+          dispatch({ type: "crop/clear", exitMode: true });
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [exporting, handleCancelExport, handleExport, openFilePicker]);
+  }, [
+    exporting,
+    handleCancelExport,
+    handleExport,
+    loading,
+    openFilePicker,
+    state.crop,
+    state.cropMode,
+  ]);
 
   const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>): void => {
     event.preventDefault();
@@ -450,6 +486,7 @@ export function App() {
     source,
     measure,
     state.settings.alphaThreshold,
+    state.crop !== null,
   );
   const measurePending = state.measure.status === "pending";
   const measureError =
@@ -481,17 +518,20 @@ export function App() {
     }
     const alphaSuffix =
       state.settings.alphaThreshold > 0 ? "（Alpha 阈值后）" : "";
+    const cropSuffix = state.crop
+      ? ` · 裁剪 ${formatDimensions(state.crop.width, state.crop.height)}`
+      : "";
     if (measureError) {
       return `统计失败：${measureError}`;
     }
     if (counts) {
       return `已载入 ${formatDimensions(source.width, source.height)} · ${formatInteger(
         counts.opaqueCount,
-      )} 个待翻译像素${alphaSuffix}`;
+      )} 个待翻译像素${alphaSuffix}${cropSuffix}`;
     }
     return measurePending
-      ? `已载入 ${formatDimensions(source.width, source.height)} · 正在按 Alpha 阈值统计…`
-      : `已载入 ${formatDimensions(source.width, source.height)} · 统计待更新`;
+      ? `已载入 ${formatDimensions(source.width, source.height)}${cropSuffix} · 正在按 Alpha 阈值统计…`
+      : `已载入 ${formatDimensions(source.width, source.height)}${cropSuffix} · 统计待更新`;
   })();
 
   const statusTone = state.error
@@ -523,6 +563,7 @@ export function App() {
           <aside className="sidebar" aria-label="输入与输出设置">
             <SourceCard
               source={source}
+              crop={state.crop}
               counts={counts}
               countsPending={measurePending}
               countsFailed={measureError !== null}
@@ -537,6 +578,7 @@ export function App() {
               settings={state.settings}
               onChange={(patch) => dispatch({ type: "settings/patch", patch })}
               source={source}
+              crop={state.crop}
               measure={statsMeasure}
               counts={counts}
               measurePending={measurePending}
@@ -565,8 +607,14 @@ export function App() {
             mode={state.settings.mode}
             modeLabel={modeMeta.label}
             grid={state.settings.grid}
+            crop={state.crop}
+            cropMode={state.cropMode}
+            alphaThreshold={state.settings.alphaThreshold}
             busy={loading || exporting}
             onGridChange={(grid) => dispatch({ type: "settings/patch", patch: { grid } })}
+            onCropChange={handleCropChange}
+            onCropModeChange={handleCropModeChange}
+            onCropClear={handleCropClear}
             onClear={handleClear}
             onOpen={openFilePicker}
             loading={loading}

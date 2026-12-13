@@ -35,6 +35,14 @@ export interface MeasureSummary {
   exceedsMeasureLimit: boolean;
 }
 
+/** 原图像素坐标中的裁剪区域（半开区间，整数）。 */
+export interface CropRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** 导出状态。 */
 export interface ExportSummary {
   phase: "idle" | "running" | "done" | "cancelled" | "error";
