@@ -33,7 +33,9 @@
 .app-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--p2s-paper);
   color: var(--p2s-ink);
   font-family: var(--p2s-font-ui);
@@ -56,6 +58,7 @@
 
 .app-header {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 12px 24px;
   align-items: center;
@@ -64,6 +67,8 @@
   background: var(--p2s-ink);
   color: var(--p2s-on-dark);
   border-bottom: var(--p2s-border);
+  position: relative;
+  z-index: 2;
 }
 
 .app-brand {
@@ -252,7 +257,10 @@
 /* ---------- 布局 ---------- */
 
 .app-main {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100%;
   padding: 16px 20px 22px;
 }
@@ -1097,6 +1105,7 @@
 
 .app-footer {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 4px 20px;
   justify-content: space-between;
@@ -1106,6 +1115,8 @@
   font-family: var(--p2s-font-mono);
   font-size: 0.64rem;
   color: var(--p2s-muted);
+  position: relative;
+  z-index: 2;
 }
 
 .app-footer__status {

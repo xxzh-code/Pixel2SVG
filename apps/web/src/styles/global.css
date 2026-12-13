@@ -6,13 +6,16 @@
 
 html,
 body {
+  height: 100%;
   margin: 0;
   padding: 0;
 }
 
 body {
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100%;
+  /* Web shell：header/footer 固定，只有 .app-main 内部滚动。 */
+  overflow: hidden;
   background: var(--p2s-paper, #f3f0e8);
   color: var(--p2s-ink, #13201d);
   font-family: var(--p2s-font-ui, "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif);
@@ -20,5 +23,6 @@ body {
 }
 
 #root {
-  min-height: 100vh;
+  height: 100%;
+  min-height: 100%;
 }
